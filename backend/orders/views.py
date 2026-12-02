@@ -1,11 +1,16 @@
 
 from django.shortcuts import get_object_or_404
-from rest_framework import generics, status
+from rest_framework import generics, status, viewsets
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from .models import Order
-from .serializers import OrderSerializer
+from .models import CustomRequest, InventoryItem, MenuItem, Order
+from .serializers import (
+    CustomRequestSerializer,
+    InventoryItemSerializer,
+    MenuItemSerializer,
+    OrderSerializer,
+)
 
 
 class OrderListView(generics.ListCreateAPIView):
@@ -16,6 +21,21 @@ class OrderListView(generics.ListCreateAPIView):
 class OrderDetailView(generics.RetrieveAPIView):
     queryset = Order.objects.all()
     serializer_class = OrderSerializer
+
+
+class MenuItemViewSet(viewsets.ModelViewSet):
+    queryset = MenuItem.objects.all()
+    serializer_class = MenuItemSerializer
+
+
+class InventoryItemViewSet(viewsets.ModelViewSet):
+    queryset = InventoryItem.objects.all()
+    serializer_class = InventoryItemSerializer
+
+
+class CustomRequestViewSet(viewsets.ModelViewSet):
+    queryset = CustomRequest.objects.all()
+    serializer_class = CustomRequestSerializer
 
 
 

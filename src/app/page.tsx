@@ -1,6 +1,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 type Status =
@@ -361,7 +362,7 @@ async function cancelOrder(id: string) {
 
             <button
               onClick={() =>
-                setNotice("Custom requests will be available when that module is connected.")
+                window.location.assign("/custom-requests")
               }
               className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[#d0dbcc] transition hover:bg-white/10"
             >
@@ -786,6 +787,23 @@ function SidebarItem({
   label: string;
   active?: boolean;
 }) {
+  const href = label === "Orders" ? "/" : label === "Food & menus" ? "/food-menus" : label === "Inventory" ? "/inventory" : undefined;
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[13px] transition ${
+          active
+            ? "bg-[#405840] font-semibold text-white"
+            : "text-[#d0dbcc] hover:bg-white/10"
+        }`}
+      >
+        <span className="w-4 text-center">{icon}</span>
+        <span>{label}</span>
+      </Link>
+    );
+  }
+
   return (
     <button
       onClick={() => {
@@ -846,4 +864,10 @@ cd "E:\vs code workplace\home-food-orders\backend"
 python manage.py runserver
 
 http://127.0.0.1:8000/api/chef/orders/
+
+http://127.0.0.1:8000/api/chef/foods/
+
+http://127.0.0.1:8000/api/chef/custom-requests
+
+http://127.0.0.1:8000/api/chef/inventory/
 */
