@@ -3,6 +3,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { API_ROOT, useAuth } from "./components/auth-context";
+import { apiFetch } from "./components/api-client";
 
 type Status =
   | "New"
@@ -35,7 +37,7 @@ type Order = {
   status: Status;
 };
 
-const API_URL = "http://127.0.0.1:8000/api/chef/orders/";
+const API_URL = `${API_ROOT}/chef/orders/`;
 
 function convertOrder(order: ApiOrder): Order {
   return {
@@ -110,6 +112,7 @@ function formatMoney(amount: number) {
 }
 
 export default function OrdersPage() {
+  const { logout, user } = useAuth();
   
 const [orders, setOrders] = useState<Order[]>([]);
 
@@ -138,7 +141,7 @@ useEffect(() => {
 
   async function loadOrders() {
     try {
-      const response = await fetch(API_URL);
+      const response = await apiFetch(API_URL);
 
       if (!response.ok) {
         throw new Error("Could not load orders.");
@@ -202,7 +205,6 @@ useEffect(() => {
   const [notice, setNotice] = useState("");
   const [showAddFood, setShowAddFood] = useState(false);
   const [showRole, setShowRole] = useState(false);
-  const [showSignOut, setShowSignOut] = useState(false);
 
   const visibleOrders = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -243,7 +245,7 @@ async function updateStatus(id: string) {
   if (!next) return;
 
   try {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_URL}${order.backendId}/status/`,
       {
         method: "PATCH",
@@ -291,7 +293,7 @@ async function cancelOrder(id: string) {
   if (!confirmed) return;
 
   try {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_URL}${order.backendId}/status/`,
       {
         method: "PATCH",
@@ -385,10 +387,10 @@ async function cancelOrder(id: string) {
               </div>
               <div>
                 <p className="text-sm font-semibold text-white">
-                  Asha Kapoor
+                  {user?.name ?? "Chef"}
                 </p>
                 <p className="mt-0.5 text-[10px] text-[#aebca9]">
-                  Verified home chef
+                  Approved home chef
                 </p>
               </div>
             </div>
@@ -407,17 +409,12 @@ async function cancelOrder(id: string) {
             )}
 
             <button
-              onClick={() => setShowSignOut(!showSignOut)}
+              onClick={() => void logout()}
               className="mt-2 w-full rounded-lg bg-[#3b523b] px-3 py-2.5 text-xs font-semibold text-white hover:bg-[#496349]"
             >
               Sign out
             </button>
 
-            {showSignOut && (
-              <p className="mt-2 rounded-lg bg-white/10 p-3 text-xs leading-5">
-                Sign-out will be enabled when authentication is implemented.
-              </p>
-            )}
           </div>
         </aside>
 

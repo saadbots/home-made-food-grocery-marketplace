@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useAuth } from "./auth-context";
 
 type Props = {
-  active: "food" | "requests" | "inventory";
+  active: "food" | "requests" | "inventory" | "grocery" | "grocery-marketplace";
   searchPlaceholder: string;
   searchValue: string;
   onSearch: (value: string) => void;
@@ -19,11 +20,14 @@ const navItems = [
   { label: "Food & menus", icon: "▧", href: "/food-menus", key: "food" },
   { label: "Custom requests", icon: "◇", href: "/custom-requests", key: "requests" },
   { label: "Inventory", icon: "▤", href: "/inventory", key: "inventory" },
+  { label: "Grocery Marketplace", icon: "▧", href: "/grocery-marketplace", key: "grocery-marketplace" },
+  { label: "My Grocery Listings", icon: "▧", href: "/grocery-management", key: "grocery" },
   { label: "Reviews & insights", icon: "☆", href: null },
   { label: "Category requests", icon: "◇", href: null },
 ] as const;
 
 export function DashboardShell({ active, searchPlaceholder, searchValue, onSearch, actionLabel, onAction, children }: Props) {
+  const { user, logout } = useAuth();
   return (
     <main className="min-h-screen bg-[#f5f6f1] text-[#292e27]">
       <div className="flex min-h-screen">
@@ -37,14 +41,13 @@ export function DashboardShell({ active, searchPlaceholder, searchValue, onSearc
             {navItems.map((item) => {
               const selected = "key" in item && item.key === active;
               const classes = `flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition ${selected ? "bg-[#405840] font-semibold text-white" : "text-[#d0dbcc] hover:bg-white/10"}`;
-              const content = <><span className="w-4 text-center">{item.icon}</span><span className="flex-1">{item.label}</span>{item.key === "requests" && <span className="rounded-full bg-[#d98168] px-2 py-0.5 text-[10px] font-bold text-white">2</span>}</>;
+              const content = <><span className="w-4 text-center">{item.icon}</span><span className="flex-1">{item.label}</span>{"key" in item && item.key === "requests" && <span className="rounded-full bg-[#d98168] px-2 py-0.5 text-[10px] font-bold text-white">2</span>}</>;
               return item.href ? <Link key={item.label} href={item.href} className={classes}>{content}</Link> : <span key={item.label} className={`${classes} cursor-default`}>{content}</span>;
             })}
           </nav>
           <div className="mt-auto border-t border-white/15 pt-5">
-            <div className="flex items-center gap-3 px-1"><span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e9eee4] text-xs font-bold text-[#38503a]">AK</span><span><span className="block text-[16px] font-semibold text-white">Asha Kapoor</span><span className="mt-0.5 block text-[12px] text-[#aebca9]">Verified home chef</span></span></div>
-            <button type="button" className="mt-5 w-full rounded-lg border border-white/25 px-3 py-3 text-[12px] font-semibold text-[#e2e9df]">Switch role</button>
-            <button type="button" className="mt-2 w-full rounded-lg bg-[#405840] px-3 py-3 text-[12px] font-semibold text-white">Sign out</button>
+            <div className="flex items-center gap-3 px-1"><span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e9eee4] text-xs font-bold text-[#38503a]">{(user?.name ?? "Chef").split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span><span><span className="block text-[16px] font-semibold text-white">{user?.name ?? "Chef"}</span><span className="mt-0.5 block text-[12px] text-[#aebca9]">Approved home chef</span></span></div>
+            <button type="button" onClick={() => void logout()} className="mt-5 w-full rounded-lg bg-[#405840] px-3 py-3 text-[12px] font-semibold text-white">Sign out</button>
           </div>
         </aside>
         <div className="min-w-0 flex-1">
@@ -56,7 +59,7 @@ export function DashboardShell({ active, searchPlaceholder, searchValue, onSearc
             <div className="ml-auto flex shrink-0 items-center gap-3 md:gap-5">
               <button type="button" aria-label="Notifications" className="flex h-12 w-12 items-center justify-center rounded-full border border-[#e7e8e3] text-[#394239]"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
               <button type="button" onClick={onAction} className="rounded-xl bg-[#587c48] px-5 py-3.5 text-[14px] font-semibold text-white transition hover:bg-[#486a3d]">＋ {actionLabel}</button>
-              <button type="button" className="hidden text-[12px] font-semibold text-[#343a33] sm:block">Switch role</button>
+              <span className="hidden text-[12px] font-semibold text-[#343a33] sm:block">Chef panel</span>
             </div>
           </header>
           <nav className="flex gap-2 overflow-x-auto border-b border-[#ebede8] bg-white px-4 py-2 lg:hidden">
