@@ -62,6 +62,11 @@ export function DashboardShell({ active, searchPlaceholder, searchValue, onSearc
               <span className="hidden text-[12px] font-semibold text-[#343a33] sm:block">Chef panel</span>
             </div>
           </header>
+          <nav aria-label="Grocery tools" className="flex items-center gap-2 overflow-x-auto border-b border-[#ebede8] bg-[#fbfcfa] px-4 py-2 md:px-9">
+            <span className="mr-1 shrink-0 text-[11px] font-bold uppercase tracking-wide text-[#879087]">Grocery</span>
+            <Link href="/grocery-marketplace" aria-current={active === "grocery-marketplace" ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold sm:text-sm ${active === "grocery-marketplace" ? "bg-[#e9f0e5] text-[#416039]" : "text-[#465346] hover:bg-[#eef1eb]"}`}>Grocery Marketplace</Link>
+            <Link href="/grocery-management" aria-current={active === "grocery" ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold sm:text-sm ${active === "grocery" ? "bg-[#e9f0e5] text-[#416039]" : "text-[#465346] hover:bg-[#eef1eb]"}`}>My Grocery Listings</Link>
+          </nav>
           <nav className="flex gap-2 overflow-x-auto border-b border-[#ebede8] bg-white px-4 py-2 lg:hidden">
             {navItems.filter((item) => item.href).map((item) => <Link key={item.label} href={item.href!} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs ${"key" in item && item.key === active ? "bg-[#405840] font-semibold text-white" : "text-[#465346]"}`}>{item.label}</Link>)}
           </nav>

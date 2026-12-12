@@ -30,6 +30,19 @@ export default function GroceryMarketplacePage() {
     const controller = new AbortController();
     void marketplaceGet<GroceryCategory[]>("grocery-categories/", controller.signal).then(setCategories).catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load categories."); });
     return () => controller.abort();
+  }, [retry]);
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") setRetry((current) => current + 1);
+    };
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    const interval = window.setInterval(refreshWhenVisible, 20000);
+    return () => {
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.clearInterval(interval);
+    };
   }, []);
   useEffect(() => {
     const controller = new AbortController();
