@@ -1,7 +1,6 @@
-from urllib.parse import urlsplit
-
 from rest_framework import serializers
 
+from .image_urls import marketplace_image_url
 from .models import MenuItem
 
 
@@ -40,12 +39,9 @@ class CustomerFoodSerializer(serializers.ModelSerializer):
         return user.get_full_name().strip() or "Home Chef"
 
     def get_image_url(self, obj):
-        if not obj.image_url:
-            return None
-        parsed = urlsplit(obj.image_url)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
-            return None
-        return obj.image_url
+        return marketplace_image_url(
+            self, obj, lookup_field="menu_item_id", url_name="v1-food-image"
+        )
 
     def get_rating(self, obj):
         # Reviews and ratings are not part of the current schema.

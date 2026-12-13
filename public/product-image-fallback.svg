@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Product image placeholder">
+  <rect width="640" height="420" fill="#edf1e8"/>
+  <circle cx="320" cy="205" r="112" fill="#dbe5d3"/>
+  <path d="M233 222c0-49 39-88 87-88s87 39 87 88v22H233z" fill="#fff" stroke="#7b946f" stroke-width="8"/>
+  <path d="M253 220c20-20 42-20 62 0s42 20 62 0 42-20 62 0" fill="none" stroke="#9a7047" stroke-width="10" stroke-linecap="round"/>
+  <path d="M320 101c-8-28 12-52 38-56 3 27-11 47-38 56zm-17-1c-24-16-51-9-65 12 22 15 47 12 65-12z" fill="#6c9360"/>
+  <text x="320" y="370" text-anchor="middle" fill="#63765c" font-family="Arial,sans-serif" font-size="22">Fresh from the home kitchen</text>
+</svg>

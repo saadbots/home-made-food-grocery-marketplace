@@ -1,4 +1,4 @@
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .grocery_serializers import CustomerGroceryProductSerializer, GroceryFilterSerializer
-from .models import AccountProfile, ChefProfile, GroceryProduct
+from .models import AccountProfile, ChefProfile, GroceryProduct, ProductImage
 from .permissions import IsApprovedChef, IsCustomer
 
 
@@ -18,12 +18,13 @@ def marketplace_grocery_products():
         chef__account__role=AccountProfile.Role.CHEF,
     )
     central = Q(source_type=GroceryProduct.SourceType.CENTRAL, chef__isnull=True)
+    uploaded_images = ProductImage.objects.filter(grocery_product_id=OuterRef("pk"))
     return GroceryProduct.objects.filter(
         (central | eligible_chef),
         status=GroceryProduct.Status.PUBLISHED,
         is_available=True,
         stock_quantity__gt=0,
-    ).select_related("chef__account__user")
+    ).select_related("chef__account__user").annotate(_has_uploaded_image=Exists(uploaded_images))
 
 
 def chef_browse_grocery_products(chef):

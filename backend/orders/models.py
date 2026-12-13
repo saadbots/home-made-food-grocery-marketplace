@@ -2,8 +2,12 @@
 from django.db import models
 from django.conf import settings
 from django.core.validators import MinValueValidator
+from django.db.models.functions import Length
 from decimal import Decimal
 from .validators import validate_public_http_image_url
+
+PRODUCT_IMAGE_MAX_SIZE_BYTES = 5 * 1024 * 1024
+PRODUCT_IMAGE_ALLOWED_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
 
 
 class AccountProfile(models.Model):
@@ -145,6 +149,57 @@ class GroceryProduct(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.get_source_type_display()})"
+
+
+class ProductImage(models.Model):
+    MAX_SIZE_BYTES = PRODUCT_IMAGE_MAX_SIZE_BYTES
+
+    class ContentType(models.TextChoices):
+        JPEG = "image/jpeg", "JPEG"
+        PNG = "image/png", "PNG"
+        WEBP = "image/webp", "WebP"
+
+    menu_item = models.OneToOneField(
+        MenuItem,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="uploaded_image",
+    )
+    grocery_product = models.OneToOneField(
+        GroceryProduct,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="uploaded_image",
+    )
+    content_type = models.CharField(max_length=20, choices=ContentType.choices)
+    byte_size = models.PositiveIntegerField()
+    data = models.BinaryField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(menu_item__isnull=False, grocery_product__isnull=True)
+                    | models.Q(menu_item__isnull=True, grocery_product__isnull=False)
+                ),
+                name="product_image_has_one_owner",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(byte_size__gt=0, byte_size__lte=PRODUCT_IMAGE_MAX_SIZE_BYTES)
+                    & models.Q(byte_size=Length("data"))
+                ),
+                name="product_image_size_matches_data",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(content_type__in=PRODUCT_IMAGE_ALLOWED_CONTENT_TYPES),
+                name="product_image_supported_mime",
+            ),
+        ]
 
 
 class InventoryItem(models.Model):

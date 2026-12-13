@@ -4,10 +4,13 @@ const CHEF_ROOT = `${API_ROOT}/chef`;
 
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const root = path.startsWith("http") ? "" : CHEF_ROOT;
-  const send = () => fetch(`${root}${path}`, {
-    ...init, credentials: "include",
-    headers: { "Content-Type": "application/json", ...(currentAccessToken() ? { Authorization: `Bearer ${currentAccessToken()}` } : {}), ...init.headers },
-  });
+  const send = () => {
+    const headers = new Headers(init.headers);
+    if (init.body instanceof FormData) headers.delete("Content-Type");
+    else if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    if (currentAccessToken()) headers.set("Authorization", `Bearer ${currentAccessToken()}`);
+    return fetch(`${root}${path}`, { ...init, credentials: "include", headers });
+  };
   let response = await send();
   if (response.status === 401) {
     const session = await refreshSession();

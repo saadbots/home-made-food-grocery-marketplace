@@ -1,4 +1,4 @@
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
@@ -6,17 +6,18 @@ from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 
 from .marketplace_serializers import CustomerFoodSerializer, FoodFilterSerializer
-from .models import AccountProfile, ChefProfile, MenuItem
+from .models import AccountProfile, ChefProfile, MenuItem, ProductImage
 from .permissions import IsCustomer
 
 
 def available_foods():
+    uploaded_images = ProductImage.objects.filter(menu_item_id=OuterRef("pk"))
     return MenuItem.objects.filter(
         status=MenuItem.Status.PUBLISHED,
         is_available=True,
         chef__approval_status=ChefProfile.ApprovalStatus.APPROVED,
         chef__account__role=AccountProfile.Role.CHEF,
-    ).select_related("chef__account__user")
+    ).select_related("chef__account__user").annotate(_has_uploaded_image=Exists(uploaded_images))
 
 
 class FoodListView(generics.ListAPIView):

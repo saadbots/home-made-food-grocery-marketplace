@@ -1,11 +1,16 @@
 
+from django.db import transaction
+from django.db.models import Exists, OuterRef
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status, viewsets
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
-from .models import CustomRequest, GroceryProduct, InventoryItem, MenuItem, Order
+from .models import CustomRequest, GroceryProduct, InventoryItem, MenuItem, Order, ProductImage
+from .product_image_api import ProductImageMutationMixin
+from .product_images import product_image_response
 from .permissions import IsApprovedChef
 from .serializers import (
     CustomRequestSerializer,
@@ -35,15 +40,28 @@ class OrderDetailView(generics.RetrieveAPIView):
         return Order.objects.filter(chef=self.request.user.account_profile.chef)
 
 
-class MenuItemViewSet(viewsets.ModelViewSet):
+class MenuItemViewSet(ProductImageMutationMixin, viewsets.ModelViewSet):
     serializer_class = MenuItemSerializer
     permission_classes = [IsAuthenticated, IsApprovedChef]
 
     def get_queryset(self):
-        return MenuItem.objects.filter(chef=self.request.user.account_profile.chef)
+        images = ProductImage.objects.filter(menu_item_id=OuterRef("pk"))
+        return MenuItem.objects.filter(chef=self.request.user.account_profile.chef).annotate(
+            _has_uploaded_image=Exists(images)
+        )
 
+    @transaction.atomic
     def perform_create(self, serializer):
-        serializer.save(chef=self.request.user.account_profile.chef)
+        self._save_listing_and_image(serializer, chef=self.request.user.account_profile.chef)
+
+    @action(detail=True, methods=["get"], url_path="image")
+    def image(self, request, pk=None):
+        menu_item = self.get_object()
+        try:
+            product_image = menu_item.uploaded_image
+        except ProductImage.DoesNotExist as error:
+            raise Http404 from error
+        return product_image_response(request, product_image, public=False)
 
 
 class InventoryItemViewSet(viewsets.ModelViewSet):
@@ -68,21 +86,33 @@ class CustomRequestViewSet(viewsets.ModelViewSet):
         serializer.save(chef=self.request.user.account_profile.chef)
 
 
-class ChefGroceryProductViewSet(viewsets.ModelViewSet):
+class ChefGroceryProductViewSet(ProductImageMutationMixin, viewsets.ModelViewSet):
     serializer_class = ChefGroceryProductSerializer
     permission_classes = [IsAuthenticated, IsApprovedChef]
 
     def get_queryset(self):
+        images = ProductImage.objects.filter(grocery_product_id=OuterRef("pk"))
         return GroceryProduct.objects.filter(
+            source_type=GroceryProduct.SourceType.CHEF,
+            chef=self.request.user.account_profile.chef,
+        ).annotate(_has_uploaded_image=Exists(images))
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        self._save_listing_and_image(
+            serializer,
             source_type=GroceryProduct.SourceType.CHEF,
             chef=self.request.user.account_profile.chef,
         )
 
-    def perform_create(self, serializer):
-        serializer.save(
-            source_type=GroceryProduct.SourceType.CHEF,
-            chef=self.request.user.account_profile.chef,
-        )
+    @action(detail=True, methods=["get"], url_path="image")
+    def image(self, request, pk=None):
+        product = self.get_object()
+        try:
+            product_image = product.uploaded_image
+        except ProductImage.DoesNotExist as error:
+            raise Http404 from error
+        return product_image_response(request, product_image, public=False)
 
 
 
