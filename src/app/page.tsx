@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { API_ROOT, useAuth } from "./components/auth-context";
 import { apiFetch } from "./components/api-client";
+import { ChefCheckoutOrdersSection } from "./components/chef-checkout-orders-section";
 
 type Status =
   | "New"
@@ -127,6 +128,11 @@ type OrderNotification = {
 
 const [notifications, setNotifications] = useState<OrderNotification[]>([]);
 const [showNotifications, setShowNotifications] = useState(false);
+const [filter, setFilter] = useState<Filter>("All");
+const [search, setSearch] = useState("");
+const [notice, setNotice] = useState("");
+const [showAddFood, setShowAddFood] = useState(false);
+const [showRole, setShowRole] = useState(false);
 
 const unreadCount = notifications.filter(
   (notification) => !notification.read
@@ -199,12 +205,6 @@ useEffect(() => {
   };
 }, []);
 
-
-  const [filter, setFilter] = useState<Filter>("All");
-  const [search, setSearch] = useState("");
-  const [notice, setNotice] = useState("");
-  const [showAddFood, setShowAddFood] = useState(false);
-  const [showRole, setShowRole] = useState(false);
 
   const visibleOrders = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -487,7 +487,7 @@ async function cancelOrder(id: string) {
 
       {notifications.length === 0 ? (
         <p className="px-4 py-8 text-center text-xs text-[#81867b]">
-          No new orders yet. We'll let you know when one arrives.
+          No new orders yet. We&apos;ll let you know when one arrives.
         </p>
       ) : (
         <div className="max-h-[320px] overflow-y-auto">
@@ -627,6 +627,8 @@ async function cancelOrder(id: string) {
             )}
 
             {/* Orders panel */}
+            <ChefCheckoutOrdersSection search={search} />
+
             <section className="mt-7 overflow-hidden rounded-2xl border border-[#e7e8e0] bg-white">
               <div className="flex flex-wrap items-center justify-between gap-4 px-5 pb-5 pt-6 sm:px-6">
                 <div className="flex flex-wrap items-center gap-2">

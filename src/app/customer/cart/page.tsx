@@ -20,6 +20,7 @@ export default function CustomerCartPage() {
   const [loading, setLoading] = useState(true);
   const [busyItem, setBusyItem] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const checkoutReady = Boolean(cart?.items.length) && Boolean(cart?.items.every((item) => item.available && !item.availability_message));
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -99,7 +100,7 @@ export default function CustomerCartPage() {
               </article>;
             })}
           </section>
-          <aside className="rounded-2xl border border-[#e7ebe3] bg-white p-5 lg:sticky lg:top-24"><h2 className="text-lg font-bold">Cart summary</h2><div className="mt-4 flex justify-between text-sm text-[#687367]"><span>Items</span><span>{cart.item_count}</span></div><div className="mt-3 flex justify-between border-t border-[#edf0e9] pt-4 text-base font-bold"><span>Subtotal</span><span>৳{money(cart.subtotal)}</span></div><p className="mt-3 text-xs leading-5 text-[#758072]">Prices reflect the current catalog. Checkout and order placement will be added in a later mission.</p></aside>
+          <aside className="rounded-2xl border border-[#e7ebe3] bg-white p-5 lg:sticky lg:top-24"><h2 className="text-lg font-bold">Cart summary</h2><div className="mt-4 flex justify-between text-sm text-[#687367]"><span>Items</span><span>{cart.item_count}</span></div><div className="mt-3 flex justify-between border-t border-[#edf0e9] pt-4 text-base font-bold"><span>Subtotal</span><span>৳{money(cart.subtotal)}</span></div><p className="mt-3 text-xs leading-5 text-[#758072]">Prices are checked again before the order is placed. Payment is Cash on Delivery.</p><Link href="/customer/checkout" aria-disabled={!checkoutReady} tabIndex={checkoutReady ? 0 : -1} className={`mt-5 block rounded-full px-5 py-3 text-center text-sm font-bold text-white ${checkoutReady ? "bg-[#587c48] hover:bg-[#486a3d]" : "pointer-events-none bg-[#a8b3a2]"}`}>Checkout</Link>{!checkoutReady && <p className="mt-3 text-xs text-[#955444]">Remove unavailable items or reduce quantities to match current stock before checkout.</p>}</aside>
         </div>}
     </div>
   </CustomerShell>;

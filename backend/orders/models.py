@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db.models.functions import Length
 from decimal import Decimal
+import uuid
 from .validators import validate_public_http_image_url
 
 PRODUCT_IMAGE_MAX_SIZE_BYTES = 5 * 1024 * 1024
@@ -259,6 +260,148 @@ class CartItem(models.Model):
                 name="cart_unique_grocery_item",
             ),
         ]
+
+
+def generate_customer_order_number():
+    return f"HF{uuid.uuid4().hex[:16].upper()}"
+
+
+class CustomerOrder(models.Model):
+    class PaymentMethod(models.TextChoices):
+        CASH_ON_DELIVERY = "cash_on_delivery", "Cash on Delivery"
+
+    customer = models.ForeignKey(CustomerProfile, on_delete=models.PROTECT, related_name="orders")
+    order_number = models.CharField(max_length=20, unique=True, default=generate_customer_order_number)
+    idempotency_key = models.UUIDField()
+    delivery_name = models.CharField(max_length=100)
+    delivery_phone = models.CharField(max_length=30)
+    delivery_address = models.CharField(max_length=500)
+    payment_method = models.CharField(
+        max_length=30,
+        choices=PaymentMethod.choices,
+        default=PaymentMethod.CASH_ON_DELIVERY,
+    )
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("customer", "idempotency_key"),
+                name="customer_checkout_idempotency",
+            ),
+        ]
+        indexes = [models.Index(fields=("customer", "-created_at"), name="customer_orders_created_idx")]
+
+    def __str__(self):
+        return self.order_number
+
+
+class ChefOrder(models.Model):
+    class Status(models.TextChoices):
+        NEW = "New", "New"
+        ACCEPTED = "Accepted", "Accepted"
+        PREPARING = "Preparing", "Preparing"
+        READY = "Ready for pickup", "Ready for pickup"
+        COMPLETED = "Completed", "Completed"
+        CANCELLED = "Cancelled", "Cancelled"
+
+    customer_order = models.ForeignKey(CustomerOrder, on_delete=models.CASCADE, related_name="chef_orders")
+    chef = models.ForeignKey(ChefProfile, on_delete=models.PROTECT, related_name="customer_orders")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    stock_restored_at = models.DateTimeField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("customer_order", "chef"), name="customer_order_unique_chef"),
+        ]
+        indexes = [models.Index(fields=("chef", "status", "-created_at"), name="chef_orders_status_created_idx")]
+
+    def __str__(self):
+        return f"{self.customer_order.order_number} · chef {self.chef_id}"
+
+
+class CheckoutOrderItem(models.Model):
+    class ProductType(models.TextChoices):
+        FOOD = "food", "Food"
+        GROCERY = "grocery", "Grocery"
+
+    customer_order = models.ForeignKey(CustomerOrder, on_delete=models.CASCADE, related_name="items")
+    chef_order = models.ForeignKey(
+        ChefOrder,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="items",
+    )
+    menu_item = models.ForeignKey(MenuItem, null=True, blank=True, on_delete=models.SET_NULL, related_name="checkout_items")
+    grocery_product = models.ForeignKey(
+        GroceryProduct,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="checkout_items",
+    )
+    product_type = models.CharField(max_length=10, choices=ProductType.choices)
+    product_name = models.CharField(max_length=150)
+    seller_name = models.CharField(max_length=150)
+    unit_label = models.CharField(max_length=30, blank=True)
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    quantity = models.PositiveIntegerField()
+    line_total = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(menu_item__isnull=False, grocery_product__isnull=True, product_type="food")
+                    | models.Q(menu_item__isnull=True, grocery_product__isnull=False, product_type="grocery")
+                    | models.Q(menu_item__isnull=True, grocery_product__isnull=True)
+                ),
+                name="checkout_item_product_ref_valid",
+            ),
+            models.CheckConstraint(condition=models.Q(quantity__gte=1), name="checkout_item_quantity_positive"),
+            models.CheckConstraint(
+                condition=models.Q(unit_price__gte=0, line_total__gte=0),
+                name="checkout_item_prices_nonnegative",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.product_name} × {self.quantity}"
+
+
+class CentralFulfillment(models.Model):
+    """Staff-managed fulfillment record for one central catalog order line."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PROCESSING = "processing", "Processing"
+        FULFILLED = "fulfilled", "Fulfilled"
+
+    order_item = models.OneToOneField(
+        CheckoutOrderItem,
+        on_delete=models.CASCADE,
+        related_name="central_fulfillment",
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="central_fulfillments",
+    )
+    internal_notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.order_item.customer_order.order_number} · {self.order_item.product_name}"
 
 
 class InventoryItem(models.Model):

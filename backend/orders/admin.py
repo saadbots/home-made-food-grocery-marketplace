@@ -1,6 +1,16 @@
 from django.contrib import admin
 from django.utils import timezone
-from .models import AccountProfile, ChefProfile, CustomerProfile, CustomRequest, GroceryProduct, InventoryItem, MenuItem, Order
+from .models import (
+    AccountProfile,
+    CentralFulfillment,
+    ChefProfile,
+    CustomerProfile,
+    CustomRequest,
+    GroceryProduct,
+    InventoryItem,
+    MenuItem,
+    Order,
+)
 
 
 @admin.register(AccountProfile)
@@ -80,3 +90,100 @@ class CentralGroceryProductAdmin(admin.ModelAdmin):
         obj.source_type = GroceryProduct.SourceType.CENTRAL
         obj.chef = None
         super().save_model(request, obj, form, change)
+
+
+@admin.register(CentralFulfillment)
+class CentralFulfillmentAdmin(admin.ModelAdmin):
+    list_display = (
+        "order_number",
+        "product_name",
+        "quantity",
+        "status",
+        "assigned_to",
+        "updated_at",
+    )
+    list_filter = ("status", "created_at")
+    search_fields = (
+        "order_item__customer_order__order_number",
+        "order_item__product_name",
+        "order_item__customer_order__delivery_name",
+        "order_item__customer_order__delivery_phone",
+    )
+    readonly_fields = (
+        "order_item",
+        "order_number",
+        "product_name",
+        "quantity",
+        "unit_price",
+        "line_total",
+        "delivery_name",
+        "delivery_phone",
+        "delivery_address",
+        "created_at",
+        "updated_at",
+    )
+    fields = (
+        "order_item",
+        "order_number",
+        "product_name",
+        "quantity",
+        "unit_price",
+        "line_total",
+        "delivery_name",
+        "delivery_phone",
+        "delivery_address",
+        "status",
+        "assigned_to",
+        "internal_notes",
+        "created_at",
+        "updated_at",
+    )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related(
+            "order_item__customer_order",
+            "assigned_to",
+        )
+
+    @admin.display(description="Order", ordering="order_item__customer_order__order_number")
+    def order_number(self, obj):
+        return obj.order_item.customer_order.order_number
+
+    @admin.display(description="Product", ordering="order_item__product_name")
+    def product_name(self, obj):
+        return obj.order_item.product_name
+
+    @admin.display(description="Quantity")
+    def quantity(self, obj):
+        return obj.order_item.quantity
+
+    @admin.display(description="Unit price")
+    def unit_price(self, obj):
+        return obj.order_item.unit_price
+
+    @admin.display(description="Line total")
+    def line_total(self, obj):
+        return obj.order_item.line_total
+
+    @admin.display(description="Delivery name")
+    def delivery_name(self, obj):
+        return obj.order_item.customer_order.delivery_name
+
+    @admin.display(description="Delivery phone")
+    def delivery_phone(self, obj):
+        return obj.order_item.customer_order.delivery_phone
+
+    @admin.display(description="Delivery address")
+    def delivery_address(self, obj):
+        return obj.order_item.customer_order.delivery_address
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "assigned_to":
+            kwargs["queryset"] = db_field.remote_field.model.objects.filter(is_staff=True, is_active=True)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
