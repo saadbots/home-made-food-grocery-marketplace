@@ -202,6 +202,65 @@ class ProductImage(models.Model):
         ]
 
 
+class Cart(models.Model):
+    customer = models.OneToOneField(
+        CustomerProfile,
+        on_delete=models.CASCADE,
+        related_name="cart",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Cart for customer {self.customer_id}"
+
+
+class CartItem(models.Model):
+    cart = models.ForeignKey(Cart, on_delete=models.CASCADE, related_name="items")
+    menu_item = models.ForeignKey(
+        MenuItem,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="cart_items",
+    )
+    grocery_product = models.ForeignKey(
+        GroceryProduct,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="cart_items",
+    )
+    quantity = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(menu_item__isnull=False, grocery_product__isnull=True)
+                    | models.Q(menu_item__isnull=True, grocery_product__isnull=False)
+                ),
+                name="cart_item_has_one_product",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gte=1),
+                name="cart_item_quantity_positive",
+            ),
+            models.UniqueConstraint(
+                fields=("cart", "menu_item"),
+                condition=models.Q(menu_item__isnull=False),
+                name="cart_unique_food_item",
+            ),
+            models.UniqueConstraint(
+                fields=("cart", "grocery_product"),
+                condition=models.Q(grocery_product__isnull=False),
+                name="cart_unique_grocery_item",
+            ),
+        ]
+
+
 class InventoryItem(models.Model):
     class ItemType(models.TextChoices):
         CAPACITY = "capacity", "Meal capacity"
