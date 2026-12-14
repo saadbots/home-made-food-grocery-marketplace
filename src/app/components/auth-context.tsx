@@ -14,7 +14,25 @@ type AuthValue = {
   logout: () => Promise<void>;
 };
 
-const API_ROOT = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
+const configuredApiRoot = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+if (process.env.NODE_ENV === "production") {
+  if (!configuredApiRoot) {
+    throw new Error("Set NEXT_PUBLIC_API_URL to the deployed Django API URL before building for production.");
+  }
+  let apiUrl: URL;
+  try {
+    apiUrl = new URL(configuredApiRoot);
+  } catch {
+    throw new Error("NEXT_PUBLIC_API_URL must be an absolute HTTP(S) URL in production.");
+  }
+  if (!["https:", "http:"].includes(apiUrl.protocol) || ["localhost", "127.0.0.1", "::1"].includes(apiUrl.hostname)) {
+    throw new Error("NEXT_PUBLIC_API_URL must point to the deployed API, not localhost.");
+  }
+  if (!apiUrl.pathname.replace(/\/+$/, "").endsWith("/api")) {
+    throw new Error("NEXT_PUBLIC_API_URL must include the Django /api path.");
+  }
+}
+const API_ROOT = configuredApiRoot || "http://localhost:8000/api";
 let accessToken: string | null = null;
 let refreshInFlight: Promise<AuthResult | null> | null = null;
 

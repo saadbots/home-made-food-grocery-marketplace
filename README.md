@@ -5,7 +5,7 @@ A university software engineering project for a marketplace connecting customers
 ## Current technology
 
 - Frontend: Next.js App Router, React, TypeScript, Tailwind CSS.
-- Backend: Django, Django REST Framework, `django-cors-headers`, and `python-dotenv`.
+- Backend: Django, Django REST Framework, Gunicorn, WhiteNoise, `django-cors-headers`, and `python-dotenv`.
 - Database: PostgreSQL through Django's ORM and the Psycopg 3 driver.
 
 The frontend dependencies and scripts are defined in `package.json` and locked in `package-lock.json`. Backend dependencies are listed in `backend/requirements.txt`.
@@ -75,17 +75,50 @@ Menu, inventory, and custom-request pages use browser `localStorage` as a fallba
 
 ## Customer panel and future scope
 
-The Customer panel includes a home page, food marketplace and details, plus grocery browsing and product details. Cart, checkout, customer order history, profile, and customer responses to Chef quotes remain future work. Supplier and separate administrator marketplace panels are outside the current implementation scope. AI and English voice-first functionality remain future requirements.
+The Customer panel includes food and grocery marketplaces, a PostgreSQL-backed cart, Cash on Delivery checkout, order tracking, custom food requests, reviews, a profile with private medical report management, and dietary recommendations. AI assistant features depend on backend provider configuration and explicit consent for external calls. English voice features use browser capabilities. Supplier and separate administrator marketplace panels are outside the current implementation scope.
 
 ## Known limitations
 
-- Customer cart, checkout, ordering, and the future AI/voice workflows are not implemented yet.
-- Orders contain customer and food names as text rather than links to customer accounts or menu items.
+- Online payments, delivery-provider integration, and email notifications are not implemented.
 - Menu, inventory, and custom-request API failures are largely suppressed by the shared frontend API client, so local state can differ from server data.
-- The frontend API host and Django CORS origin are hardcoded for local development.
-- Production must provide `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, and the appropriate `DJANGO_ALLOWED_HOSTS`. Demo access is not available when debug is off or the environment is production.
+- Production builds require `NEXT_PUBLIC_API_URL` pointing to the deployed Django `/api` endpoint. Production Django requires a PostgreSQL `DATABASE_URL`, generated `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, and explicit CORS and CSRF frontend origins. Demo access is disabled in production.
 - The Next.js security workflow upgraded the project from 16.4.3 to 16.5.1 on the isolated security branch; the production build and development server were verified there.
-- The settings define `MAILERS`; Django expects `EMAIL_BACKEND` for email configuration, so the current console email setting is not wired as intended.
-- Reviews and insights, category requests, payments, grocery ordering, delivery workflows, AI features, and deployment are not implemented in this application.
+- Email notifications are not currently part of the implemented marketplace workflows.
+- Legacy marketplace records with no verified Chef owner remain unassigned.
 
-Migration `orders.0003_accountprofile_chefprofile_customrequest_chef_and_more` and the SimpleJWT blacklist migrations have been applied to the configured PostgreSQL database. Legacy records with no verified Chef owner remain unassigned.
+## Production deployment on Render
+
+The root `render.yaml` defines two **Free Web Services**: a Django API and the Next.js Node server. PostgreSQL is hosted separately on Neon Free. Product images and private medical reports continue to be stored in PostgreSQL; no object storage is used. The Django settings require a PostgreSQL `DATABASE_URL`, enforce TLS in production, require explicit CORS and CSRF origins, enable HTTPS security, and do not load local `.env` files in production.
+
+### Set up Neon PostgreSQL
+
+1. Create a PostgreSQL project on the Neon Free plan. Choose a region near the Render services.
+2. In Neon, open the project's connection details and copy a PostgreSQL connection string for the database. Use the direct connection string for this single Django service; it must be kept private. The Django production settings force `sslmode=require`.
+3. Back up important demo data separately. Neon Free provides limited restore history and a manual snapshot, not scheduled backups.
+
+### Deploy the Render Blueprint
+
+1. Push the reviewed project branch containing `render.yaml` to GitHub.
+2. In Render, choose **New → Blueprint**, connect `saadbots/home-made-food-grocery-marketplace`, and select that branch.
+3. During Blueprint setup, provide the prompted values listed below. With the service names in `render.yaml`, use `https://home-food-marketplace-web.onrender.com` for both Django origin settings and `https://home-food-marketplace-api.onrender.com/api` for the frontend API URL. If Render requires different service names, use the corresponding actual hostnames. If the resulting URLs differ, update all three values in the Render dashboard and redeploy the frontend.
+4. Apply the Blueprint. Both web services use the `free` compute plan. The Django start command runs `python manage.py migrate --noinput` before Gunicorn starts. This replaces Render's paid-only pre-deploy migration command. Migrations run at each process start and are a no-op when the database is current; do not add database reset or seed commands.
+5. After the first successful deploy, Render Free does not provide Shell access. To create a Django admin user, run `python manage.py createsuperuser` from a trusted local backend environment whose process environment is securely configured with the production database URL and the required production Django settings. Do not put the database URL in source control, chat, or a committed script.
+
+### Render environment variables
+
+The Blueprint generates `DJANGO_SECRET_KEY` and sets `DJANGO_DEBUG`, `ENVIRONMENT`, `PYTHON_VERSION`, and `DEMO_LOGIN_ENABLED`. Enter these prompted values in the Render dashboard when creating the Blueprint:
+
+| Service | Variable | Value |
+| --- | --- | --- |
+| Django API | `DATABASE_URL` | Neon PostgreSQL connection string; secret, backend only |
+| Django API | `CORS_ALLOWED_ORIGINS` | Frontend origin, e.g. `https://<web-service>.onrender.com` |
+| Django API | `CSRF_TRUSTED_ORIGINS` | Same HTTPS frontend origin |
+| Next.js web | `NEXT_PUBLIC_API_URL` | `https://<api-service>.onrender.com/api` |
+
+`DATABASE_URL` is a credential, not a public API URL. `DJANGO_ALLOWED_HOSTS` is not needed for the default Render hostname because Render provides it automatically; add custom API domains there if used. Gemini is optional: leave `GEMINI_API_KEY` unset for fallback responses, or add it as a secret to the Django service environment when enabling Gemini. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite` and can be overridden in the backend service settings.
+
+`NEXT_PUBLIC_API_URL` is public and compiled into the browser bundle; it must never contain credentials. Never define the Gemini key with a `NEXT_PUBLIC_` name. Do not copy values from local `backend/.env` into production.
+
+### Free-tier limits
+
+Render Free services sleep after 15 minutes without traffic and may take about a minute to wake. The two services share 750 free instance-hours per workspace each month. The Hobby workspace includes 500 build-pipeline minutes and 5 GB of outbound bandwidth; exceeding limits can suspend services or builds when no payment method is configured. Neon Free provides 1 GB of database storage, 100 CU-hours, and 5 GB of public network transfer per project per month; its compute sleeps after five idle minutes. Keep demo images small and take manual backups. These free tiers are intended for classroom demonstrations, not guaranteed always-on production availability. Check current provider quotas before deployment because free plans can change.
