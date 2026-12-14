@@ -1,4 +1,4 @@
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Avg, Count, Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
@@ -24,7 +24,11 @@ def marketplace_grocery_products():
         status=GroceryProduct.Status.PUBLISHED,
         is_available=True,
         stock_quantity__gt=0,
-    ).select_related("chef__account__user").annotate(_has_uploaded_image=Exists(uploaded_images))
+    ).select_related("chef__account__user").annotate(
+        _has_uploaded_image=Exists(uploaded_images),
+        _average_rating=Avg("checkout_items__product_review__rating"),
+        _review_count=Count("checkout_items__product_review", distinct=True),
+    )
 
 
 def chef_browse_grocery_products(chef):

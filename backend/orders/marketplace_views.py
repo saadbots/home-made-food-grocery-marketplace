@@ -1,4 +1,4 @@
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Avg, Count, Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 from .marketplace_serializers import CustomerFoodSerializer, FoodFilterSerializer
 from .models import AccountProfile, ChefProfile, MenuItem, ProductImage
 from .permissions import IsCustomer
+from .serializers import ApprovedChefDirectorySerializer
 
 
 def available_foods():
@@ -17,7 +18,11 @@ def available_foods():
         is_available=True,
         chef__approval_status=ChefProfile.ApprovalStatus.APPROVED,
         chef__account__role=AccountProfile.Role.CHEF,
-    ).select_related("chef__account__user").annotate(_has_uploaded_image=Exists(uploaded_images))
+    ).select_related("chef__account__user").annotate(
+        _has_uploaded_image=Exists(uploaded_images),
+        _average_rating=Avg("checkout_items__product_review__rating"),
+        _review_count=Count("checkout_items__product_review", distinct=True),
+    )
 
 
 class FoodListView(generics.ListAPIView):
@@ -72,3 +77,14 @@ class FoodDetailView(generics.RetrieveAPIView):
 
     def get_object(self):
         return get_object_or_404(available_foods(), pk=self.kwargs["pk"])
+
+
+class ApprovedChefDirectoryView(generics.ListAPIView):
+    serializer_class = ApprovedChefDirectorySerializer
+    permission_classes = [IsAuthenticated, IsCustomer]
+
+    def get_queryset(self):
+        return ChefProfile.objects.filter(
+            approval_status=ChefProfile.ApprovalStatus.APPROVED,
+            account__role=AccountProfile.Role.CHEF,
+        ).select_related("account__user").order_by("account__user__first_name", "id")

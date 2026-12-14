@@ -21,14 +21,37 @@ from .checkout_api import (
     CustomerOrderDetailView,
     CustomerOrderListView,
 )
+from .views import CustomerCustomRequestViewSet
+from .reviews_api import ChefReviewListView, CustomerReviewListCreateView
+from .profile_api import CustomerProfileView
+from .health_api import (
+    CustomerDietaryInsightsView,
+    CustomerMedicalReportDetailView,
+    CustomerMedicalReportDownloadView,
+    CustomerMedicalReportListCreateView,
+    CustomerMedicalReportAnalysisView,
+)
+from .ai_api import GeminiStatusView, GlobalAssistantView, SyntheticMedicalReportAnalysisView
 
 router = DefaultRouter()
 router.register("chef/foods", MenuItemViewSet, basename="chef-food")
 router.register("chef/inventory", InventoryItemViewSet, basename="chef-inventory")
 router.register("chef/custom-requests", CustomRequestViewSet, basename="chef-custom-request")
+router.register("customer/custom-requests", CustomerCustomRequestViewSet, basename="customer-custom-request")
 router.register("chef/grocery-products", ChefGroceryProductViewSet, basename="chef-grocery-product")
 
 urlpatterns = [
+    path("assistant/chat/", GlobalAssistantView.as_view(), name="global-ai-assistant"),
+    path("assistant/status/", GeminiStatusView.as_view(), name="gemini-status"),
+    path("customer/profile/", CustomerProfileView.as_view(), name="customer-profile"),
+    path("customer/health/reports/", CustomerMedicalReportListCreateView.as_view(), name="customer-medical-reports"),
+    path("customer/health/reports/<int:pk>/", CustomerMedicalReportDetailView.as_view(), name="customer-medical-report-detail"),
+    path("customer/health/reports/<int:pk>/download/", CustomerMedicalReportDownloadView.as_view(), name="customer-medical-report-download"),
+    path("customer/health/reports/<int:pk>/analyze/", CustomerMedicalReportAnalysisView.as_view(), name="customer-medical-report-analyze"),
+    path("customer/health/insights/", CustomerDietaryInsightsView.as_view(), name="customer-dietary-insights"),
+    path("customer/health/reports/demo-analysis/", SyntheticMedicalReportAnalysisView.as_view(), name="customer-synthetic-report-analysis"),
+    path("customer/reviews/", CustomerReviewListCreateView.as_view(), name="customer-reviews"),
+    path("chef/reviews/", ChefReviewListView.as_view(), name="chef-reviews"),
     path("customer/cart/", CustomerCartView.as_view(), name="customer-cart"),
     path("customer/cart/items/", CustomerCartAddItemView.as_view(), name="customer-cart-add-item"),
     path("customer/cart/items/<int:pk>/", CustomerCartItemView.as_view(), name="customer-cart-item"),

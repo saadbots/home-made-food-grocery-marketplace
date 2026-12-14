@@ -24,6 +24,7 @@ class CustomerFoodSerializer(serializers.ModelSerializer):
     chef_name = serializers.SerializerMethodField()
     image_url = serializers.SerializerMethodField()
     rating = serializers.SerializerMethodField()
+    review_count = serializers.SerializerMethodField()
     nutrition_estimate = serializers.SerializerMethodField()
 
     class Meta:
@@ -31,7 +32,7 @@ class CustomerFoodSerializer(serializers.ModelSerializer):
         fields = (
             "id", "name", "description", "price", "category", "chef_name",
             "image_url", "is_available", "is_featured", "ingredients", "allergens",
-            "rating", "nutrition_estimate", "created_at",
+            "rating", "review_count", "nutrition_estimate", "created_at",
         )
 
     def get_chef_name(self, obj):
@@ -44,8 +45,11 @@ class CustomerFoodSerializer(serializers.ModelSerializer):
         )
 
     def get_rating(self, obj):
-        # Reviews and ratings are not part of the current schema.
-        return None
+        average = getattr(obj, "_average_rating", None)
+        return round(float(average), 1) if average is not None else None
+
+    def get_review_count(self, obj):
+        return int(getattr(obj, "_review_count", 0) or 0)
 
     def get_nutrition_estimate(self, obj):
         # Do not infer or fabricate nutrition values from menu text.

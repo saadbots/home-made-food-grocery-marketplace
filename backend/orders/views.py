@@ -3,7 +3,7 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from rest_framework import generics, status, viewsets
+from rest_framework import generics, mixins, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -11,9 +11,10 @@ from rest_framework.permissions import IsAuthenticated
 from .models import CustomRequest, GroceryProduct, InventoryItem, MenuItem, Order, ProductImage
 from .product_image_api import ProductImageMutationMixin
 from .product_images import product_image_response
-from .permissions import IsApprovedChef
+from .permissions import IsApprovedChef, IsCustomer
 from .serializers import (
-    CustomRequestSerializer,
+    ChefCustomRequestSerializer,
+    CustomerCustomRequestSerializer,
     InventoryItemSerializer,
     ChefGroceryProductSerializer,
     MenuItemSerializer,
@@ -76,14 +77,38 @@ class InventoryItemViewSet(viewsets.ModelViewSet):
 
 
 class CustomRequestViewSet(viewsets.ModelViewSet):
-    serializer_class = CustomRequestSerializer
+    serializer_class = ChefCustomRequestSerializer
     permission_classes = [IsAuthenticated, IsApprovedChef]
+    http_method_names = ["get", "patch", "head", "options"]
 
     def get_queryset(self):
-        return CustomRequest.objects.filter(chef=self.request.user.account_profile.chef)
+        return CustomRequest.objects.filter(chef=self.request.user.account_profile.chef).select_related(
+            "customer_profile__account__user",
+        )
 
-    def perform_create(self, serializer):
-        serializer.save(chef=self.request.user.account_profile.chef)
+    def partial_update(self, request, *args, **kwargs):
+        with transaction.atomic():
+            instance = get_object_or_404(self.get_queryset().select_for_update(), pk=kwargs["pk"])
+            serializer = self.get_serializer(instance, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+        return Response(serializer.data)
+
+
+class CustomerCustomRequestViewSet(
+    mixins.ListModelMixin,
+    mixins.CreateModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = CustomerCustomRequestSerializer
+    permission_classes = [IsAuthenticated, IsCustomer]
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        return CustomRequest.objects.filter(
+            customer_profile=self.request.user.account_profile.customer,
+        ).select_related("chef__account__user")
 
 
 class ChefGroceryProductViewSet(ProductImageMutationMixin, viewsets.ModelViewSet):

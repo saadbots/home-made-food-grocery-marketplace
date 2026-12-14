@@ -14,6 +14,7 @@ export type MarketplaceFood = {
   ingredients: string;
   allergens: string;
   rating: number | null;
+  review_count: number;
   nutrition_estimate: Record<string, string | number> | null;
   created_at: string;
 };
@@ -24,6 +25,7 @@ export type GroceryProduct = {
   id: number; name: string; description: string; category: string; price: string; unit: string;
   image_url: string | null; stock_quantity: number; is_available: boolean; is_featured: boolean;
   source_type: "central" | "chef"; source_label: string; chef_name: string | null; created_at: string;
+  rating: number | null; review_count: number;
 };
 
 export async function marketplaceGet<T>(path: string, signal?: AbortSignal): Promise<T> {

@@ -14,6 +14,7 @@ from .models import (
     CartItem,
     CentralFulfillment,
     ChefOrder,
+    ChefOrderStatusHistory,
     ChefProfile,
     CheckoutOrderItem,
     CustomerOrder,
@@ -121,6 +122,7 @@ class CustomerCheckoutApiTests(TestCase):
         self.assertEqual(order.delivery_name, "Customer Example")
         self.assertEqual(order.items.count(), 4)
         self.assertEqual(order.chef_orders.count(), 2)
+        self.assertEqual(ChefOrderStatusHistory.objects.filter(chef_order__customer_order=order).count(), 2)
         self.assertEqual(order.items.filter(chef_order__isnull=True).count(), 1)
         self.assertEqual(GroceryProduct.objects.get(pk=self.grocery_chef_two.pk).stock_quantity, 2)
         self.assertEqual(GroceryProduct.objects.get(pk=self.central_grocery.pk).stock_quantity, 5)
@@ -184,7 +186,7 @@ class CustomerCheckoutApiTests(TestCase):
         self.client.force_authenticate(self.chef_two_user)
         first = self.client.patch(
             f"/api/chef/checkout-orders/{chef_order.pk}/status/",
-            {"status": ChefOrder.Status.CANCELLED},
+            {"status": ChefOrder.Status.CANCELLED, "reason": "Unable to fulfil today."},
             format="json",
         )
         self.assertEqual(first.status_code, 200, first.data)
@@ -192,13 +194,32 @@ class CustomerCheckoutApiTests(TestCase):
         chef_order.refresh_from_db()
         self.assertEqual(chef_order.status, ChefOrder.Status.CANCELLED)
         self.assertIsNotNone(chef_order.stock_restored_at)
+        self.assertEqual(first.data["status_history"][-1]["reason"], "Unable to fulfil today.")
 
         retry = self.client.patch(
+            f"/api/chef/checkout-orders/{chef_order.pk}/status/",
+            {"status": ChefOrder.Status.CANCELLED, "reason": "Retry"},
+            format="json",
+        )
+        self.assertEqual(retry.status_code, 400, retry.data)
+        self.assertEqual(GroceryProduct.objects.get(pk=self.grocery_chef_two.pk).stock_quantity, 5)
+        self.assertEqual(ChefOrderStatusHistory.objects.filter(chef_order=chef_order).count(), 2)
+        self.client.force_authenticate(self.customer)
+        customer_detail = self.client.get(f"/api/customer/orders/{order_data['order_number']}/").data
+        self.assertEqual(customer_detail["chef_orders"][0]["status_history"][-1]["reason"], "Unable to fulfil today.")
+
+    def test_existing_cancellation_without_reason_remains_supported(self):
+        self.add_to_cart(self.grocery_chef_two, 1)
+        order_data = self.checkout().data
+        chef_order = ChefOrder.objects.get(customer_order__order_number=order_data["order_number"], chef=self.chef_two)
+        self.client.force_authenticate(self.chef_two_user)
+        response = self.client.patch(
             f"/api/chef/checkout-orders/{chef_order.pk}/status/",
             {"status": ChefOrder.Status.CANCELLED},
             format="json",
         )
-        self.assertEqual(retry.status_code, 200, retry.data)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["status_history"][-1]["reason"], "")
         self.assertEqual(GroceryProduct.objects.get(pk=self.grocery_chef_two.pk).stock_quantity, 5)
 
     def test_rejected_cancellation_does_not_restore_stock_or_change_status(self):
@@ -220,7 +241,7 @@ class CustomerCheckoutApiTests(TestCase):
         self.assertEqual(preparing.status_code, 200)
         rejected = self.client.patch(
             f"/api/chef/checkout-orders/{chef_order.pk}/status/",
-            {"status": ChefOrder.Status.CANCELLED},
+            {"status": ChefOrder.Status.CANCELLED, "reason": "Too late to cancel."},
             format="json",
         )
         self.assertEqual(rejected.status_code, 400)
@@ -228,6 +249,99 @@ class CustomerCheckoutApiTests(TestCase):
         self.assertEqual(chef_order.status, ChefOrder.Status.PREPARING)
         self.assertIsNone(chef_order.stock_restored_at)
         self.assertEqual(GroceryProduct.objects.get(pk=self.grocery_chef_two.pk).stock_quantity, 2)
+
+    def test_rejection_requires_reason_restores_stock_and_is_visible_to_customer(self):
+        self.add_to_cart(self.grocery_chef_two, 2)
+        order_data = self.checkout().data
+        order = CustomerOrder.objects.get(order_number=order_data["order_number"])
+        chef_order = order.chef_orders.get(chef=self.chef_two)
+        self.client.force_authenticate(self.chef_two_user)
+
+        missing_reason = self.client.patch(
+            f"/api/chef/checkout-orders/{chef_order.pk}/status/",
+            {"status": ChefOrder.Status.REJECTED},
+            format="json",
+        )
+        self.assertEqual(missing_reason.status_code, 400)
+        self.assertEqual(chef_order.status, ChefOrder.Status.NEW)
+        self.assertEqual(GroceryProduct.objects.get(pk=self.grocery_chef_two.pk).stock_quantity, 3)
+
+        rejected = self.client.patch(
+            f"/api/chef/checkout-orders/{chef_order.pk}/status/",
+            {"status": ChefOrder.Status.REJECTED, "reason": "Ingredient unavailable."},
+            format="json",
+        )
+        self.assertEqual(rejected.status_code, 200, rejected.data)
+        self.assertEqual(GroceryProduct.objects.get(pk=self.grocery_chef_two.pk).stock_quantity, 5)
+        history = rejected.data["status_history"]
+        self.assertEqual([event["status"] for event in history], [ChefOrder.Status.NEW, ChefOrder.Status.REJECTED])
+        self.assertTrue(history[0]["is_baseline"] is False)
+        self.assertEqual(history[-1]["reason"], "Ingredient unavailable.")
+
+        self.client.force_authenticate(self.customer)
+        detail = self.client.get(f"/api/customer/orders/{order.order_number}/").data
+        self.assertEqual(detail["status"], ChefOrder.Status.REJECTED)
+        self.assertEqual(detail["chef_orders"][0]["status_history"][-1]["reason"], "Ingredient unavailable.")
+
+    def test_multi_chef_completed_rejected_and_cancelled_orders_aggregate_as_partially_completed(self):
+        self.add_to_cart(self.food_one)
+        self.add_to_cart(self.food_two)
+        food_three = MenuItem.objects.create(
+            name="Chef Three Cake", category="Dessert", price="8.00", status=MenuItem.Status.PUBLISHED,
+            is_available=True, chef=self.chef_three,
+        )
+        self.add_to_cart(food_three)
+        order_data = self.checkout().data
+        order = CustomerOrder.objects.get(order_number=order_data["order_number"])
+        first_chef_order = order.chef_orders.get(chef=self.chef_one)
+        second_chef_order = order.chef_orders.get(chef=self.chef_two)
+        third_chef_order = order.chef_orders.get(chef=self.chef_three)
+
+        self.client.force_authenticate(self.chef_one_user)
+        for next_status in (ChefOrder.Status.ACCEPTED, ChefOrder.Status.PREPARING, ChefOrder.Status.READY, ChefOrder.Status.COMPLETED):
+            response = self.client.patch(
+                f"/api/chef/checkout-orders/{first_chef_order.pk}/status/",
+                {"status": next_status},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+
+        self.client.force_authenticate(self.chef_two_user)
+        self.assertEqual(self.client.patch(
+            f"/api/chef/checkout-orders/{second_chef_order.pk}/status/",
+            {"status": ChefOrder.Status.REJECTED, "reason": "Chef unavailable."},
+            format="json",
+        ).status_code, 200)
+
+        self.client.force_authenticate(self.chef_three_user)
+        self.assertEqual(self.client.patch(
+            f"/api/chef/checkout-orders/{third_chef_order.pk}/status/",
+            {"status": ChefOrder.Status.CANCELLED, "reason": "Unexpected closure."},
+            format="json",
+        ).status_code, 200)
+
+        self.client.force_authenticate(self.customer)
+        customer_order = self.client.get(f"/api/customer/orders/{order.order_number}/").data
+        self.assertEqual(customer_order["status"], "Partially completed")
+        chef_history = customer_order["chef_orders"]
+        self.assertEqual(chef_history[0]["status"], ChefOrder.Status.COMPLETED)
+        self.assertEqual(chef_history[1]["status"], ChefOrder.Status.REJECTED)
+        self.assertEqual(chef_history[1]["status_history"][-1]["reason"], "Chef unavailable.")
+        self.assertEqual(chef_history[2]["status"], ChefOrder.Status.CANCELLED)
+        self.assertEqual(chef_history[2]["status_history"][-1]["reason"], "Unexpected closure.")
+
+    def test_customer_cannot_change_order_status_and_history_is_read_only(self):
+        self.add_to_cart(self.food_one)
+        order_data = self.checkout().data
+        chef_order_id = order_data["chef_orders"][0]["id"]
+        before = ChefOrderStatusHistory.objects.count()
+        response = self.client.patch(
+            f"/api/chef/checkout-orders/{chef_order_id}/status/",
+            {"status": ChefOrder.Status.ACCEPTED},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(ChefOrderStatusHistory.objects.count(), before)
 
     def test_idempotency_replays_same_order_without_reducing_stock_twice(self):
         self.add_to_cart(self.grocery_chef_two, 2)

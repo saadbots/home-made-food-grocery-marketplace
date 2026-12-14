@@ -23,13 +23,15 @@ class CustomerGroceryProductSerializer(serializers.ModelSerializer):
     source_label = serializers.SerializerMethodField()
     chef_name = serializers.SerializerMethodField()
     image_url = serializers.SerializerMethodField()
+    rating = serializers.SerializerMethodField()
+    review_count = serializers.SerializerMethodField()
 
     class Meta:
         model = GroceryProduct
         fields = (
             "id", "name", "description", "category", "price", "unit", "image_url",
             "stock_quantity", "is_available", "is_featured", "source_type", "source_label",
-            "chef_name", "created_at",
+            "chef_name", "rating", "review_count", "created_at",
         )
 
     def get_source_label(self, obj):
@@ -47,3 +49,10 @@ class CustomerGroceryProductSerializer(serializers.ModelSerializer):
         return marketplace_image_url(
             self, obj, lookup_field="grocery_product_id", url_name="v1-grocery-image"
         )
+
+    def get_rating(self, obj):
+        average = getattr(obj, "_average_rating", None)
+        return round(float(average), 1) if average is not None else None
+
+    def get_review_count(self, obj):
+        return int(getattr(obj, "_review_count", 0) or 0)

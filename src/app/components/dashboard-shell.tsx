@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useAuth } from "./auth-context";
 
 type Props = {
-  active: "food" | "requests" | "inventory" | "grocery" | "grocery-marketplace";
+  active: "food" | "requests" | "inventory" | "grocery" | "grocery-marketplace" | "reviews";
   searchPlaceholder: string;
   searchValue: string;
   onSearch: (value: string) => void;
@@ -22,7 +22,7 @@ const navItems = [
   { label: "Inventory", icon: "▤", href: "/inventory", key: "inventory" },
   { label: "Grocery Marketplace", icon: "▧", href: "/grocery-marketplace", key: "grocery-marketplace" },
   { label: "My Grocery Listings", icon: "▧", href: "/grocery-management", key: "grocery" },
-  { label: "Reviews & insights", icon: "☆", href: null },
+  { label: "Reviews & insights", icon: "☆", href: "/reviews-insights", key: "reviews" },
   { label: "Category requests", icon: "◇", href: null },
 ] as const;
 
@@ -54,7 +54,7 @@ export function DashboardShell({ active, searchPlaceholder, searchValue, onSearc
           <header className="flex min-h-[92px] items-center gap-4 border-b border-[#ebede8] bg-white px-5 md:px-9">
             <label className="flex h-12 w-full max-w-[398px] items-center gap-3 rounded-xl border border-[#e6e8e3] px-4 text-[#879087] shadow-[0_1px_2px_rgba(24,38,27,0.03)]">
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-              <input value={searchValue} onChange={(event) => onSearch(event.target.value)} placeholder={searchPlaceholder} className="min-w-0 flex-1 bg-transparent text-[14px] text-[#343a33] outline-none placeholder:text-[#a0a39e]" />
+              <input data-voice-search value={searchValue} onChange={(event) => onSearch(event.target.value)} placeholder={searchPlaceholder} className="min-w-0 flex-1 bg-transparent text-[14px] text-[#343a33] outline-none placeholder:text-[#a0a39e]" />
             </label>
             <div className="ml-auto flex shrink-0 items-center gap-3 md:gap-5">
               <button type="button" aria-label="Notifications" className="flex h-12 w-12 items-center justify-center rounded-full border border-[#e7e8e3] text-[#394239]"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>

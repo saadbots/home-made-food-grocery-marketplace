@@ -1,7 +1,15 @@
 import { API_ROOT } from "./auth-context";
 import { apiFetch } from "./api-client";
 
-export type OrderStatus = "New" | "Accepted" | "Preparing" | "Ready for pickup" | "Completed" | "Cancelled";
+export type OrderStatus = "New" | "Accepted" | "Preparing" | "Ready for pickup" | "Completed" | "Rejected" | "Cancelled" | "Partially completed";
+
+export type ChefOrderStatusEvent = {
+  from_status: OrderStatus | "";
+  status: OrderStatus;
+  reason: string;
+  is_baseline: boolean;
+  created_at: string;
+};
 
 export type CheckoutOrderItem = {
   id: number;
@@ -12,6 +20,8 @@ export type CheckoutOrderItem = {
   unit_price: string;
   quantity: number;
   line_total: string;
+  can_review: boolean;
+  review: { id: number; rating: number; comment: string; created_at: string } | null;
 };
 
 export type CustomerOrderSummary = {
@@ -28,7 +38,7 @@ export type CustomerOrder = CustomerOrderSummary & {
   delivery_phone: string;
   delivery_address: string;
   items: CheckoutOrderItem[];
-  chef_orders: { id: number; chef_name: string; status: OrderStatus; subtotal: string }[];
+  chef_orders: { id: number; chef_name: string; status: OrderStatus; subtotal: string; status_history: ChefOrderStatusEvent[] }[];
   central_fulfillments: { product_name: string; quantity: number; status: "pending" | "processing" | "fulfilled" }[];
   central_fulfillment_pending: boolean;
 };

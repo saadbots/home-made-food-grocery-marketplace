@@ -3,12 +3,15 @@ from django.db import models
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db.models.functions import Length
+from django.utils import timezone
 from decimal import Decimal
 import uuid
 from .validators import validate_public_http_image_url
 
 PRODUCT_IMAGE_MAX_SIZE_BYTES = 5 * 1024 * 1024
 PRODUCT_IMAGE_ALLOWED_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
+MEDICAL_REPORT_MAX_SIZE_BYTES = 10 * 1024 * 1024
+MEDICAL_REPORT_ALLOWED_CONTENT_TYPES = ("application/pdf", "image/jpeg", "image/png", "image/webp")
 
 
 class AccountProfile(models.Model):
@@ -28,6 +31,43 @@ class AccountProfile(models.Model):
 class CustomerProfile(models.Model):
     account = models.OneToOneField(AccountProfile, on_delete=models.CASCADE, related_name="customer")
     phone = models.CharField(max_length=30, blank=True)
+    dietary_preferences = models.TextField(blank=True)
+    dietary_restrictions = models.TextField(blank=True)
+    allergies = models.TextField(blank=True)
+    health_conditions = models.TextField(blank=True)
+    health_goals = models.TextField(blank=True)
+
+
+class MedicalReport(models.Model):
+    """Private customer-owned report bytes, stored in PostgreSQL, never public media."""
+
+    MAX_SIZE_BYTES = MEDICAL_REPORT_MAX_SIZE_BYTES
+    ALLOWED_CONTENT_TYPES = MEDICAL_REPORT_ALLOWED_CONTENT_TYPES
+
+    customer = models.ForeignKey(CustomerProfile, on_delete=models.CASCADE, related_name="medical_reports")
+    original_name = models.CharField(max_length=180)
+    content_type = models.CharField(max_length=30)
+    byte_size = models.PositiveIntegerField()
+    sha256 = models.CharField(max_length=64)
+    data = models.BinaryField()
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-uploaded_at", "-id")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(byte_size__gt=0, byte_size__lte=MEDICAL_REPORT_MAX_SIZE_BYTES)
+                & models.Q(byte_size=Length("data")),
+                name="medical_report_size_matches_data",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(content_type__in=MEDICAL_REPORT_ALLOWED_CONTENT_TYPES),
+                name="medical_report_supported_type",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Private report {self.pk} for customer {self.customer_id}"
 
 
 class ChefProfile(models.Model):
@@ -304,6 +344,7 @@ class ChefOrder(models.Model):
         PREPARING = "Preparing", "Preparing"
         READY = "Ready for pickup", "Ready for pickup"
         COMPLETED = "Completed", "Completed"
+        REJECTED = "Rejected", "Rejected"
         CANCELLED = "Cancelled", "Cancelled"
 
     customer_order = models.ForeignKey(CustomerOrder, on_delete=models.CASCADE, related_name="chef_orders")
@@ -322,6 +363,29 @@ class ChefOrder(models.Model):
 
     def __str__(self):
         return f"{self.customer_order.order_number} · chef {self.chef_id}"
+
+
+class ChefOrderStatusHistory(models.Model):
+    chef_order = models.ForeignKey(ChefOrder, on_delete=models.CASCADE, related_name="status_history")
+    from_status = models.CharField(max_length=20, choices=ChefOrder.Status.choices, blank=True)
+    to_status = models.CharField(max_length=20, choices=ChefOrder.Status.choices)
+    reason = models.CharField(max_length=500, blank=True)
+    is_baseline = models.BooleanField(default=False)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="chef_order_status_changes",
+    )
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ("created_at", "id")
+        indexes = [models.Index(fields=("chef_order", "created_at"), name="chef_order_history_time_idx")]
+
+    def __str__(self):
+        return f"{self.chef_order} · {self.to_status}"
 
 
 class CheckoutOrderItem(models.Model):
@@ -373,6 +437,30 @@ class CheckoutOrderItem(models.Model):
 
     def __str__(self):
         return f"{self.product_name} × {self.quantity}"
+
+
+class ProductReview(models.Model):
+    order_item = models.OneToOneField(
+        CheckoutOrderItem,
+        on_delete=models.CASCADE,
+        related_name="product_review",
+    )
+    rating = models.PositiveSmallIntegerField()
+    comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(rating__gte=1, rating__lte=5),
+                name="product_review_rating_bounds",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.order_item.product_name} · {self.rating}/5"
 
 
 class CentralFulfillment(models.Model):
@@ -432,20 +520,40 @@ class CustomRequest(models.Model):
         QUOTED = "Quoted", "Quoted"
         ACCEPTED = "Accepted", "Accepted"
         DECLINED = "Declined", "Declined"
+        PREPARING = "Preparing", "Preparing"
+        READY = "Ready", "Ready"
         COMPLETED = "Completed", "Completed"
 
     customer = models.CharField(max_length=120)
+    customer_profile = models.ForeignKey(
+        CustomerProfile,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="custom_requests",
+    )
+    food_name = models.CharField(max_length=150, blank=True, default="")
     details = models.TextField()
+    portions = models.PositiveSmallIntegerField(default=1)
+    preferences = models.TextField(blank=True)
+    instructions = models.TextField(blank=True)
     date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
     quote = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     message = models.TextField(blank=True)
+    preparation_details = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     chef = models.ForeignKey(ChefProfile, null=True, blank=True, on_delete=models.PROTECT, related_name="custom_requests")
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(portions__gte=1, portions__lte=1000),
+                name="custom_request_portions_bounds",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.customer} - {self.status}"

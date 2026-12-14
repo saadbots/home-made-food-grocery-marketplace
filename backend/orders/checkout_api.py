@@ -20,6 +20,7 @@ from .models import (
     CartItem,
     CentralFulfillment,
     ChefOrder,
+    ChefOrderStatusHistory,
     CheckoutOrderItem,
     CustomerOrder,
     ChefProfile,
@@ -27,6 +28,7 @@ from .models import (
     MenuItem,
 )
 from .permissions import IsApprovedChef, IsCustomer
+from .reviews_api import review_is_eligible
 
 
 class CheckoutRequestSerializer(serializers.Serializer):
@@ -54,23 +56,60 @@ class CheckoutRequestSerializer(serializers.Serializer):
 
 class ChefCheckoutOrderStatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=ChefOrder.Status.choices)
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=500, trim_whitespace=True)
+
+    def validate(self, attrs):
+        requires_reason = attrs["status"] == ChefOrder.Status.REJECTED
+        reason = attrs.get("reason", "").strip()
+        if requires_reason and not reason:
+            raise serializers.ValidationError({"reason": "A reason is required when rejecting an order."})
+        if attrs["status"] not in (ChefOrder.Status.REJECTED, ChefOrder.Status.CANCELLED) and reason:
+            raise serializers.ValidationError({"reason": "A reason is only accepted for rejection or cancellation."})
+        attrs["reason"] = reason
+        return attrs
+
+
+class ChefOrderStatusHistorySerializer(serializers.ModelSerializer):
+    status = serializers.CharField(source="to_status", read_only=True)
+
+    class Meta:
+        model = ChefOrderStatusHistory
+        fields = ("from_status", "status", "reason", "is_baseline", "created_at")
 
 
 class CheckoutOrderItemSerializer(serializers.ModelSerializer):
+    can_review = serializers.SerializerMethodField()
+    review = serializers.SerializerMethodField()
+
     class Meta:
         model = CheckoutOrderItem
         fields = (
             "id", "product_type", "product_name", "seller_name", "unit_label",
-            "unit_price", "quantity", "line_total",
+            "unit_price", "quantity", "line_total", "can_review", "review",
         )
+
+    def get_can_review(self, obj):
+        try:
+            obj.product_review
+            return False
+        except ObjectDoesNotExist:
+            return review_is_eligible(obj)
+
+    def get_review(self, obj):
+        try:
+            review = obj.product_review
+        except ObjectDoesNotExist:
+            return None
+        return {"id": review.pk, "rating": review.rating, "comment": review.comment, "created_at": review.created_at}
 
 
 class ChefOrderSummarySerializer(serializers.ModelSerializer):
     chef_name = serializers.SerializerMethodField()
+    status_history = ChefOrderStatusHistorySerializer(many=True, read_only=True)
 
     class Meta:
         model = ChefOrder
-        fields = ("id", "chef_name", "status", "subtotal")
+        fields = ("id", "chef_name", "status", "subtotal", "status_history")
 
     def get_chef_name(self, obj):
         user = obj.chef.account.user
@@ -90,9 +129,20 @@ def _customer_order_status(order):
                 statuses.append(ChefOrder.Status.COMPLETED)
     if not statuses:
         return ChefOrder.Status.NEW
-    if all(value == ChefOrder.Status.CANCELLED for value in statuses):
+    terminal = {
+        ChefOrder.Status.COMPLETED,
+        ChefOrder.Status.REJECTED,
+        ChefOrder.Status.CANCELLED,
+    }
+    if all(value in terminal for value in statuses):
+        if all(value == ChefOrder.Status.COMPLETED for value in statuses):
+            return ChefOrder.Status.COMPLETED
+        if ChefOrder.Status.COMPLETED in statuses:
+            return "Partially completed"
+        if all(value == ChefOrder.Status.REJECTED for value in statuses):
+            return ChefOrder.Status.REJECTED
         return ChefOrder.Status.CANCELLED
-    active = [value for value in statuses if value not in (ChefOrder.Status.COMPLETED, ChefOrder.Status.CANCELLED)]
+    active = [value for value in statuses if value not in terminal]
     if not active:
         return ChefOrder.Status.COMPLETED
     for value in (ChefOrder.Status.NEW, ChefOrder.Status.ACCEPTED, ChefOrder.Status.PREPARING, ChefOrder.Status.READY):
@@ -158,12 +208,13 @@ class ChefCheckoutOrderSerializer(serializers.ModelSerializer):
     delivery_address = serializers.CharField(source="customer_order.delivery_address", read_only=True)
     payment_method = serializers.CharField(source="customer_order.payment_method", read_only=True)
     items = ChefCheckoutOrderItemSerializer(many=True, read_only=True)
+    status_history = ChefOrderStatusHistorySerializer(many=True, read_only=True)
 
     class Meta:
         model = ChefOrder
         fields = (
             "id", "order_number", "created_at", "delivery_name", "delivery_phone", "delivery_address",
-            "payment_method", "status", "subtotal", "items",
+            "payment_method", "status", "subtotal", "items", "status_history",
         )
 
 
@@ -191,7 +242,10 @@ def _order_queryset():
     return CustomerOrder.objects.prefetch_related(
         "items",
         "items__central_fulfillment",
+        "items__chef_order",
+        "items__product_review",
         "chef_orders__chef__account__user",
+        "chef_orders__status_history",
     )
 
 
@@ -317,6 +371,14 @@ class CustomerCheckoutView(APIView):
                 )
                 for chef_id in sorted(chef_profiles)
             }
+            ChefOrderStatusHistory.objects.bulk_create([
+                ChefOrderStatusHistory(
+                    chef_order=chef_order,
+                    to_status=chef_order.status,
+                    changed_by=request.user,
+                )
+                for chef_order in chef_orders.values()
+            ])
             CheckoutOrderItem.objects.bulk_create([
                 CheckoutOrderItem(
                     customer_order=order,
@@ -378,7 +440,7 @@ class ChefCheckoutOrderListView(generics.ListAPIView):
     def get_queryset(self):
         return ChefOrder.objects.filter(chef=self.request.user.account_profile.chef).select_related(
             "customer_order",
-        ).prefetch_related("items").order_by("-customer_order__created_at", "-id")
+        ).prefetch_related("items", "status_history").order_by("-customer_order__created_at", "-id")
 
 
 class ChefCheckoutOrderDetailView(generics.RetrieveAPIView):
@@ -388,18 +450,19 @@ class ChefCheckoutOrderDetailView(generics.RetrieveAPIView):
     def get_queryset(self):
         return ChefOrder.objects.filter(chef=self.request.user.account_profile.chef).select_related(
             "customer_order",
-        ).prefetch_related("items")
+        ).prefetch_related("items", "status_history")
 
 
 class ChefCheckoutOrderStatusView(APIView):
     permission_classes = [IsAuthenticated, IsApprovedChef]
 
     transitions = {
-        ChefOrder.Status.NEW: (ChefOrder.Status.ACCEPTED, ChefOrder.Status.CANCELLED),
+        ChefOrder.Status.NEW: (ChefOrder.Status.ACCEPTED, ChefOrder.Status.REJECTED, ChefOrder.Status.CANCELLED),
         ChefOrder.Status.ACCEPTED: (ChefOrder.Status.PREPARING, ChefOrder.Status.CANCELLED),
         ChefOrder.Status.PREPARING: (ChefOrder.Status.READY,),
         ChefOrder.Status.READY: (ChefOrder.Status.COMPLETED,),
         ChefOrder.Status.COMPLETED: (),
+        ChefOrder.Status.REJECTED: (),
         ChefOrder.Status.CANCELLED: (),
     }
 
@@ -407,17 +470,16 @@ class ChefCheckoutOrderStatusView(APIView):
         serializer = ChefCheckoutOrderStatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         new_status = serializer.validated_data["status"]
+        reason = serializer.validated_data["reason"]
         with transaction.atomic():
             chef_order = get_object_or_404(
                 ChefOrder.objects.select_for_update().filter(chef=request.user.account_profile.chef),
                 pk=pk,
             )
-            if new_status == ChefOrder.Status.CANCELLED and chef_order.status == ChefOrder.Status.CANCELLED:
-                # A retry after a committed cancellation is an idempotent no-op.
-                pass
-            elif new_status not in self.transitions[chef_order.status]:
+            previous_status = chef_order.status
+            if new_status not in self.transitions[previous_status]:
                 raise serializers.ValidationError({"status": f"Cannot change status from {chef_order.status} to {new_status}."})
-            elif new_status == ChefOrder.Status.CANCELLED:
+            if new_status in (ChefOrder.Status.CANCELLED, ChefOrder.Status.REJECTED):
                 update_fields = ["status", "updated_at"]
                 if chef_order.stock_restored_at is None:
                     order_items = list(
@@ -446,5 +508,12 @@ class ChefCheckoutOrderStatusView(APIView):
             else:
                 chef_order.status = new_status
                 chef_order.save(update_fields=("status", "updated_at"))
-        chef_order = ChefOrder.objects.select_related("customer_order").prefetch_related("items").get(pk=pk)
+            ChefOrderStatusHistory.objects.create(
+                chef_order=chef_order,
+                from_status=previous_status,
+                to_status=new_status,
+                reason=reason,
+                changed_by=request.user,
+            )
+        chef_order = ChefOrder.objects.select_related("customer_order").prefetch_related("items", "status_history").get(pk=pk)
         return Response(ChefCheckoutOrderSerializer(chef_order).data)

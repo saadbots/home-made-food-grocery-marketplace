@@ -157,7 +157,16 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
+    "DEFAULT_THROTTLE_RATES": {
+        "ai_assistant": "12/hour",
+        "ai_demo_report": "5/hour",
+    },
 }
+
+# Gemini credentials are backend-only. No key is exposed through NEXT_PUBLIC settings.
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+GEMINI_TIMEOUT_SECONDS = 12
 
 from datetime import timedelta
 SIMPLE_JWT = {
