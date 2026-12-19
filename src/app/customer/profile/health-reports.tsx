@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
-import { API_ROOT } from "../../components/auth-context";
-import { consumeVoiceConfirmation, grantVoiceConfirmation } from "../../components/voice-confirmation";
-import { apiFetch } from "../../components/api-client";
+import { API_ROOT } from "@/shared/auth/auth-context";
+import { consumeVoiceConfirmation, grantVoiceConfirmation } from "@/features/voice/voice-confirmation";
+import { apiFetch } from "@/shared/api/api-client";
 
 type Report = { id: number; original_name: string; content_type: string; byte_size: number; uploaded_at: string };
 type Insights = {

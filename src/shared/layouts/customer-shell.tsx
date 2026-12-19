@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { useAuth } from "./auth-context";
-import { CART_UPDATED_EVENT, getCustomerCart } from "./customer-cart-api";
+import { useAuth } from "@/shared/auth/auth-context";
+import { CART_UPDATED_EVENT, getCustomerCart } from "@/features/cart/api";
 
 const links = [
   { label: "Home", href: "/customer" },

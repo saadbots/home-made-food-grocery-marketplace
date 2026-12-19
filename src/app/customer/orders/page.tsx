@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { CustomerShell } from "../../components/customer-shell";
-import { getCustomerOrder, getCustomerOrders, type CustomerOrder, type CustomerOrderSummary, type OrderStatus } from "../../components/customer-orders-api";
-import { CustomerReviewForm } from "../../components/customer-review-form";
+import { CustomerShell } from "@/shared/layouts/customer-shell";
+import { getCustomerOrder, getCustomerOrders, type CustomerOrder, type CustomerOrderSummary, type OrderStatus } from "@/features/orders/customer-api";
+import { CustomerReviewForm } from "@/features/reviews/customer-review-form";
 
 const money = (value: string) => Number(value).toFixed(2);
 const statusStyle = (status: OrderStatus) => status === "Cancelled" || status === "Rejected"

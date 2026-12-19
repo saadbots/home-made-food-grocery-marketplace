@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { CustomerShell } from "../../components/customer-shell";
-import { apiFetch } from "../../components/api-client";
-import { API_ROOT } from "../../components/auth-context";
-import { VoiceFormControls } from "../../components/voice-form-controls";
-import { consumeVoiceConfirmation } from "../../components/voice-confirmation";
+import { CustomerShell } from "@/shared/layouts/customer-shell";
+import { apiFetch } from "@/shared/api/api-client";
+import { API_ROOT } from "@/shared/auth/auth-context";
+import { VoiceFormControls } from "@/features/voice/voice-form-controls";
+import { consumeVoiceConfirmation } from "@/features/voice/voice-confirmation";
 
 type ChefOption = { id: number; name: string };
 type CustomRequest = {

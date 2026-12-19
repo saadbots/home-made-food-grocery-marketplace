@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { DashboardShell } from "../components/dashboard-shell";
-import { apiFetch } from "../components/api-client";
-import { VoiceFormControls } from "../components/voice-form-controls";
-import { consumeVoiceConfirmation } from "../components/voice-confirmation";
+import { DashboardShell } from "@/shared/layouts/dashboard-shell";
+import { apiFetch } from "@/shared/api/api-client";
+import { VoiceFormControls } from "@/features/voice/voice-form-controls";
+import { consumeVoiceConfirmation } from "@/features/voice/voice-confirmation";
 
 type RequestStatus = "New" | "Quoted" | "Accepted" | "Declined" | "Preparing" | "Ready" | "Completed";
 type CustomerRequest = {

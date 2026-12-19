@@ -1,11 +1,11 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { DashboardShell } from "../components/dashboard-shell";
-import { apiFetch } from "../components/api-client";
-import { ChefProductImage } from "../components/chef-product-image";
-import { VoiceFormControls } from "../components/voice-form-controls";
-import { consumeVoiceConfirmation } from "../components/voice-confirmation";
+import { DashboardShell } from "@/shared/layouts/dashboard-shell";
+import { apiFetch } from "@/shared/api/api-client";
+import { ChefProductImage } from "@/features/marketplace/chef-product-image";
+import { VoiceFormControls } from "@/features/voice/voice-form-controls";
+import { consumeVoiceConfirmation } from "@/features/voice/voice-confirmation";
 
 type Listing = { id: number; name: string; description: string; category: string; price: string; unit: string; image_url: string; has_uploaded_image: boolean; stock_quantity: number; is_available: boolean; status: "Published" | "Draft"; is_featured: boolean };
 const blank: Omit<Listing, "id" | "has_uploaded_image"> = { name: "", description: "", category: "", price: "", unit: "kg", image_url: "", stock_quantity: 0, is_available: true, status: "Draft", is_featured: false };

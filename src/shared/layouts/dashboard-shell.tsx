@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useAuth } from "./auth-context";
+import { useAuth } from "@/shared/auth/auth-context";
 
 type Props = {
-  active: "food" | "requests" | "inventory" | "grocery" | "grocery-marketplace" | "reviews";
+  active: "overview" | "food" | "requests" | "inventory" | "grocery" | "grocery-marketplace" | "reviews";
   searchPlaceholder: string;
   searchValue: string;
   onSearch: (value: string) => void;
@@ -15,7 +15,7 @@ type Props = {
 };
 
 const navItems = [
-  { label: "Overview", icon: "▦", href: null },
+  { label: "Overview", icon: "▦", href: "/overview", key: "overview" },
   { label: "Orders", icon: "▤", href: "/" },
   { label: "Food & menus", icon: "▧", href: "/food-menus", key: "food" },
   { label: "Custom requests", icon: "◇", href: "/custom-requests", key: "requests" },
@@ -23,7 +23,6 @@ const navItems = [
   { label: "Grocery Marketplace", icon: "▧", href: "/grocery-marketplace", key: "grocery-marketplace" },
   { label: "My Grocery Listings", icon: "▧", href: "/grocery-management", key: "grocery" },
   { label: "Reviews & insights", icon: "☆", href: "/reviews-insights", key: "reviews" },
-  { label: "Category requests", icon: "◇", href: null },
 ] as const;
 
 export function DashboardShell({ active, searchPlaceholder, searchValue, onSearch, actionLabel, onAction, children }: Props) {
@@ -42,7 +41,7 @@ export function DashboardShell({ active, searchPlaceholder, searchValue, onSearc
               const selected = "key" in item && item.key === active;
               const classes = `flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition ${selected ? "bg-[#405840] font-semibold text-white" : "text-[#d0dbcc] hover:bg-white/10"}`;
               const content = <><span className="w-4 text-center">{item.icon}</span><span className="flex-1">{item.label}</span>{"key" in item && item.key === "requests" && <span className="rounded-full bg-[#d98168] px-2 py-0.5 text-[10px] font-bold text-white">2</span>}</>;
-              return item.href ? <Link key={item.label} href={item.href} className={classes}>{content}</Link> : <span key={item.label} className={`${classes} cursor-default`}>{content}</span>;
+              return <Link key={item.label} href={item.href} className={classes}>{content}</Link>;
             })}
           </nav>
           <div className="mt-auto border-t border-white/15 pt-5">
@@ -68,7 +67,7 @@ export function DashboardShell({ active, searchPlaceholder, searchValue, onSearc
             <Link href="/grocery-management" aria-current={active === "grocery" ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold sm:text-sm ${active === "grocery" ? "bg-[#e9f0e5] text-[#416039]" : "text-[#465346] hover:bg-[#eef1eb]"}`}>My Grocery Listings</Link>
           </nav>
           <nav className="flex gap-2 overflow-x-auto border-b border-[#ebede8] bg-white px-4 py-2 lg:hidden">
-            {navItems.filter((item) => item.href).map((item) => <Link key={item.label} href={item.href!} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs ${"key" in item && item.key === active ? "bg-[#405840] font-semibold text-white" : "text-[#465346]"}`}>{item.label}</Link>)}
+            {navItems.map((item) => <Link key={item.label} href={item.href} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs ${"key" in item && item.key === active ? "bg-[#405840] font-semibold text-white" : "text-[#465346]"}`}>{item.label}</Link>)}
           </nav>
           <section className="px-5 pb-10 pt-8 md:px-9 md:pt-9">{children}</section>
         </div>

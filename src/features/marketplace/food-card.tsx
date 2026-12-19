@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import type { MarketplaceFood } from "./marketplace-api";
+import type { MarketplaceFood } from "./api";
 
 export function FoodCard({ food }: { food: MarketplaceFood }) {
   return <article className="group overflow-hidden rounded-2xl border border-[#e8ebe3] bg-white shadow-[0_4px_18px_rgba(35,51,39,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(35,51,39,0.10)]">

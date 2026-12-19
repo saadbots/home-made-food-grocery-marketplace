@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CustomerShell } from "../../components/customer-shell";
-import { FoodCard } from "../../components/food-card";
-import { FoodCategory, MarketplaceFood, marketplaceGet } from "../../components/marketplace-api";
+import { CustomerShell } from "@/shared/layouts/customer-shell";
+import { FoodCard } from "@/features/marketplace/food-card";
+import { FoodCategory, MarketplaceFood, marketplaceGet } from "@/features/marketplace/api";
 
 export default function ExploreFoodClient({ initialCategory, initialSort }: { initialCategory: string; initialSort: string }) {
   const [foods, setFoods] = useState<MarketplaceFood[]>([]);

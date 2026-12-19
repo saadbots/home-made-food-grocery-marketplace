@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeVoiceValue, parseVoiceCommand } from "./voice-commands.ts";
+import { normalizeVoiceValue, parseVoiceCommand } from "../voice-commands.ts";
 
 test("parses field changes and preserves natural punctuation", () => {
   assert.deepEqual(parseVoiceCommand("change the food name to Lentil soup."), {

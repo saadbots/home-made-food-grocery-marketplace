@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CustomerShell } from "../components/customer-shell";
-import { FoodCard } from "../components/food-card";
-import { FoodCategory, MarketplaceFood, marketplaceGet } from "../components/marketplace-api";
+import { CustomerShell } from "@/shared/layouts/customer-shell";
+import { FoodCard } from "@/features/marketplace/food-card";
+import { FoodCategory, MarketplaceFood, marketplaceGet } from "@/features/marketplace/api";
 
 export default function CustomerHomePage() {
   const [featured, setFeatured] = useState<MarketplaceFood[]>([]);

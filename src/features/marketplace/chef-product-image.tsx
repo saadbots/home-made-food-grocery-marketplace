@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { apiFetch } from "./api-client";
+import { apiFetch } from "@/shared/api/api-client";
 
 const FALLBACK_IMAGE = "/product-image-fallback.svg";
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { API_ROOT, useAuth } from "../components/auth-context";
+import { API_ROOT, useAuth } from "@/shared/auth/auth-context";
 
 export default function LoginPage() {
   const { login, demoLogin } = useAuth();

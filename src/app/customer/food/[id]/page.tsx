@@ -4,10 +4,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CustomerShell } from "../../../components/customer-shell";
-import { MarketplaceFood, marketplaceGet } from "../../../components/marketplace-api";
-import { addCustomerCartItem, notifyCartUpdated } from "../../../components/customer-cart-api";
-import { ProductReviews } from "../../../components/product-reviews";
+import { CustomerShell } from "@/shared/layouts/customer-shell";
+import { MarketplaceFood, marketplaceGet } from "@/features/marketplace/api";
+import { addCustomerCartItem, notifyCartUpdated } from "@/features/cart/api";
+import { ProductReviews } from "@/features/reviews/product-reviews";
 
 export default function FoodDetailsPage() {
   const params = useParams<{ id: string }>();

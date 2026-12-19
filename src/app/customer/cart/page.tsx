@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { CustomerShell } from "../../components/customer-shell";
+import { CustomerShell } from "@/shared/layouts/customer-shell";
 import {
   CART_UPDATED_EVENT,
   getCustomerCart,
@@ -11,7 +11,7 @@ import {
   removeCustomerCartItem,
   updateCustomerCartItem,
   type CustomerCart,
-} from "../../components/customer-cart-api";
+} from "@/features/cart/api";
 
 const money = (value: string | number) => Number(value).toFixed(2);
 

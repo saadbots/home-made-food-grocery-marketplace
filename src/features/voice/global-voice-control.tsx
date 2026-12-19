@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useAuth } from "./auth-context";
+import { useAuth } from "@/shared/auth/auth-context";
 import { parseVoiceCommand } from "./voice-commands";
 import { resolveVoiceIntent, resolveVoiceTarget, type VoiceRole } from "./voice-control";
 import { grantVoiceConfirmation } from "./voice-confirmation";
-import { API_ROOT } from "./auth-context";
-import { apiFetch } from "./api-client";
+import { API_ROOT } from "@/shared/auth/auth-context";
+import { apiFetch } from "@/shared/api/api-client";
 import { resolveStructuredVoiceIntent } from "./voice-control";
 import { canAcceptRecognition, canRestartRecognition, isDuplicateTranscript } from "./voice-session";
 

@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:voice": "node --test src/features/voice/__tests__/voice-commands.test.mjs src/features/voice/__tests__/voice-control.test.mjs src/features/voice/__tests__/voice-session.test.mjs"
   },
   "dependencies": {
     "next": "16.5.1",

@@ -4,12 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { useAuth } from "../../components/auth-context";
-import { CustomerShell } from "../../components/customer-shell";
-import { getCustomerCart, notifyCartUpdated, type CustomerCart } from "../../components/customer-cart-api";
-import { placeCustomerOrder } from "../../components/customer-orders-api";
-import { VoiceFormControls } from "../../components/voice-form-controls";
-import { consumeVoiceConfirmation } from "../../components/voice-confirmation";
+import { useAuth } from "@/shared/auth/auth-context";
+import { CustomerShell } from "@/shared/layouts/customer-shell";
+import { getCustomerCart, notifyCartUpdated, type CustomerCart } from "@/features/cart/api";
+import { placeCustomerOrder } from "@/features/orders/customer-api";
+import { VoiceFormControls } from "@/features/voice/voice-form-controls";
+import { consumeVoiceConfirmation } from "@/features/voice/voice-confirmation";
 
 const money = (value: string | number) => Number(value).toFixed(2);
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canAcceptRecognition, canRestartRecognition, isDuplicateTranscript } from "./voice-session.ts";
+import { canAcceptRecognition, canRestartRecognition, isDuplicateTranscript } from "../voice-session.ts";
 
 test("recognition is gated while synthesis speaks or a command is processing", () => {
   assert.equal(canAcceptRecognition({ active: true, speaking: true, processing: false }), false);

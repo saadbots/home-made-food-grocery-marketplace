@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { DashboardShell } from "../components/dashboard-shell";
-import { apiFetch, apiRequest } from "../components/api-client";
-import { ChefProductImage } from "../components/chef-product-image";
-import { VoiceFormControls } from "../components/voice-form-controls";
-import { consumeVoiceConfirmation } from "../components/voice-confirmation";
+import { DashboardShell } from "@/shared/layouts/dashboard-shell";
+import { apiFetch, apiRequest } from "@/shared/api/api-client";
+import { ChefProductImage } from "@/features/marketplace/chef-product-image";
+import { VoiceFormControls } from "@/features/voice/voice-form-controls";
+import { consumeVoiceConfirmation } from "@/features/voice/voice-confirmation";
 
 type MenuItem = { id: string; name: string; category: string; price: number; status: "Published" | "Draft"; description: string; ingredients: string; allergens: string; imageUrl: string; hasUploadedImage: boolean; isAvailable: boolean; isFeatured: boolean };
 type ApiMenuItem = Omit<MenuItem, "id" | "imageUrl" | "hasUploadedImage" | "isAvailable" | "isFeatured"> & { id: number; image_url: string; has_uploaded_image: boolean; is_available: boolean; is_featured: boolean };

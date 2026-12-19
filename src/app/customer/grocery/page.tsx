@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CustomerShell } from "../../components/customer-shell";
-import { GroceryCard } from "../../components/grocery-card";
-import { GroceryCategory, GroceryProduct, marketplaceGet } from "../../components/marketplace-api";
+import { CustomerShell } from "@/shared/layouts/customer-shell";
+import { GroceryCard } from "@/features/marketplace/grocery-card";
+import { GroceryCategory, GroceryProduct, marketplaceGet } from "@/features/marketplace/api";
 
 export default function GroceryMarketplacePage() {
   const [products, setProducts] = useState<GroceryProduct[]>([]);

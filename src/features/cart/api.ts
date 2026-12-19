@@ -1,5 +1,5 @@
-import { API_ROOT } from "./auth-context";
-import { apiFetch } from "./api-client";
+import { API_ROOT } from "@/shared/auth/auth-context";
+import { apiFetch } from "@/shared/api/api-client";
 
 export type CustomerCartItem = {
   id: number;

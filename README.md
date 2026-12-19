@@ -1,91 +1,189 @@
 # Home-Made Food & Grocery Marketplace
 
-A university software engineering project for a marketplace connecting customers with home chefs. The application has Next.js Customer and Chef panels backed by a Django REST API. The current project focus is those two panels; other marketplace roles and panels are future work.
+A university project for a marketplace connecting Customers with home Chefs. The current application has Customer and Chef experiences, a Django REST API, PostgreSQL-backed marketplace data, and optional AI and browser voice features. Supplier and separate marketplace Admin panels are outside the current application scope; Django Admin is available to staff for operational tasks.
 
-## Current technology
+## Technology
 
-- Frontend: Next.js App Router, React, TypeScript, Tailwind CSS.
-- Backend: Django, Django REST Framework, `django-cors-headers`, and `python-dotenv`.
-- Database: PostgreSQL through Django's ORM and the Psycopg 3 driver.
+- Frontend: Next.js 16.5.1 App Router, React 19, TypeScript, and Tailwind CSS 4.
+- Backend: Django 6.1, Django REST Framework, SimpleJWT, and `django-cors-headers`.
+- Database and binary file storage: PostgreSQL through Django's ORM and Psycopg 3. Product images and private medical reports are stored in PostgreSQL; they do not use an external object-storage service.
+- AI: Optional Gemini integration called by Django. Its key belongs only in the backend environment.
+- Voice: Browser SpeechRecognition and SpeechSynthesis APIs where supported by the browser.
 
-The frontend dependencies and scripts are defined in `package.json` and locked in `package-lock.json`. Backend dependencies are listed in `backend/requirements.txt`.
+Exact package versions and scripts are in `package.json` / `package-lock.json` and `backend/requirements.txt`.
 
-## Frontend setup
+## Architecture
 
-From the project root:
+```text
+Customer or Chef browser
+        │ Next.js pages, React components, TypeScript
+        ▼
+Django REST API
+        │ authentication, role/ownership checks, validation, business logic
+        ▼
+PostgreSQL
+        │ models, marketplace data, orders, product images, private reports
+        └──────── API response ────────► Next.js renders updated state
+```
+
+The frontend API base is `NEXT_PUBLIC_API_URL`, defaulting to `http://localhost:8000/api`. The browser sends short-lived JWT access tokens to protected API routes and uses an HttpOnly refresh-token cookie for session refresh. Backend permissions and querysets enforce roles and record ownership; frontend route checks are not the security boundary.
+
+## Implemented features
+
+### Customer
+
+- Browse and search approved Chefs, published food, and available grocery products; open food and grocery details.
+- Use a PostgreSQL-backed cart, update quantities, and remove items.
+- Place Cash on Delivery orders with server-side price, availability, and stock validation; view order history, status timeline, and Chef responses.
+- Send custom food requests to approved Chefs and view their responses and proposed prices.
+- Manage Customer profile and dietary fields; privately upload, download, replace, delete, and request analysis of medical reports.
+- View dietary insights, product reviews, and use the global marketplace assistant. Gemini calls are optional and subject to backend privacy and consent rules.
+
+### Chef
+
+- View assigned Customer orders, filter/search them, and perform allowed order status transitions with reasons and status history.
+- Create and manage owned food and grocery listings, including publication, availability, stock, and product images.
+- Browse the grocery marketplace without modifying central catalog products or another Chef's listings.
+- Manage ingredient and meal-capacity inventory separately from grocery listings.
+- Respond to custom food requests with a proposed price, preparation details, or rejection reason.
+- View reviews and marketplace insights available to the Chef account.
+
+### Shared and staff operations
+
+- Customer and Chef registration/login, JWT sessions, role checks, and local demo login when explicitly enabled for development.
+- Django Admin supports Chef approval and staff management of central grocery fulfillment. There is no separate marketplace Admin or Supplier frontend.
+- AI assistant and voice controls are mounted in the shared application layout. Voice features depend on browser speech API support. Gemini is not required for deterministic local voice commands.
+
+## Local development (Windows PowerShell)
+
+Use the official worktree for both terminals:
 
 ```powershell
-npm ci
+# Terminal 1: Next.js frontend
+Set-Location 'E:\vs code workplace\.worktrees\home-food-orders-next-security'
 npm run dev
 ```
 
-Open `http://localhost:3000`. The production build and server commands are `npm run build` and `npm start`; `npm run lint` runs ESLint.
+```powershell
+# Terminal 2: Django backend
+Set-Location 'E:\vs code workplace\.worktrees\home-food-orders-next-security\backend'
+& .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+```
 
-By default, the frontend sends API requests to `http://localhost:8000/api`. Set `NEXT_PUBLIC_API_URL` to change this local API base URL.
+Open `http://localhost:3000`. The Django API is at `http://127.0.0.1:8000/api/`, and Django Admin is at `http://127.0.0.1:8000/admin/`.
 
-## Backend setup
-
-In a second terminal:
+The commands above use the worktree's existing Python virtual environment. If it is absent, create it and install the listed backend requirements:
 
 ```powershell
-cd backend
+Set-Location 'E:\vs code workplace\.worktrees\home-food-orders-next-security\backend'
 py -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The backend settings load environment values from `backend/.env`. If that file does not exist, copy `backend/.env.example` to `backend/.env`, then set the PostgreSQL connection values. Keep any existing `.env` file and its secrets private; do not replace it with the example file.
+Install frontend packages from the project root when needed with `npm ci`.
 
-Create the PostgreSQL database named in `DB_NAME`, then run:
+### Environment configuration
+
+Django loads `backend/.env`. If it is missing, copy `backend/.env.example` to `backend/.env` and fill in local values there. Do not replace an existing `.env`; keep it private. The example contains placeholders, not working database credentials.
+
+Backend environment variable names:
+
+- PostgreSQL: `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`.
+- Django: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `ENVIRONMENT`.
+- Local demo login: `DEMO_LOGIN_ENABLED` (enable only for a local demonstration; demo accounts are not exposed in production).
+- Optional AI: `GEMINI_API_KEY`, `GEMINI_MODEL`.
+
+Frontend environment variable:
+
+- `NEXT_PUBLIC_API_URL`: Django API base URL; defaults to `http://localhost:8000/api` for local development. It is public frontend configuration and must not contain secrets.
+
+The local Django CORS allowlist includes `http://localhost:3000` and `http://127.0.0.1:3000`. Do not put secrets in `NEXT_PUBLIC_*` variables.
+
+### Database and migrations
+
+The source tree contains Django migrations `orders.0001_initial` through `orders.0014_medicalreport_health_fields`, plus Django/SimpleJWT migrations provided by dependencies. This documents files in the repository only; it does **not** assert that any particular database has all migrations applied.
+
+Before applying schema changes to a database, confirm the configured target and inspect its migration state:
 
 ```powershell
-python manage.py migrate
-python manage.py runserver
+Set-Location 'E:\vs code workplace\.worktrees\home-food-orders-next-security\backend'
+& .\.venv\Scripts\python.exe manage.py showmigrations
 ```
 
-The API is served at `http://localhost:8000/api/`; the Django admin is at `http://localhost:8000/admin/`. The local CORS allowlist includes `localhost:3000` and `127.0.0.1:3000`.
-
-### Accounts and local demo access
-
-The app retains Django's built-in User model. Customer registration is available at `/register`; Chef applications start pending and must be approved in Django admin under Chef Profiles. Chef business endpoints require an approved Chef account and only return records owned by that Chef.
-
-For a local university demo, set `DJANGO_DEBUG=true`, `ENVIRONMENT=development`, and `DEMO_LOGIN_ENABLED=true` in `backend/.env`, then run:
+Apply pending migrations only when intended for that database:
 
 ```powershell
-python manage.py migrate
-python manage.py ensure_demo_accounts
-python manage.py seed_grocery_catalog
+& .\.venv\Scripts\python.exe manage.py migrate
 ```
 
-The command is repeatable, generates random password hashes for newly created accounts, and never prints or resets their passwords. It does not infer or assign ownership of existing records. The login page displays Customer and Chef demo buttons only while the backend demo setting is enabled. Demo login is disabled unless the environment is explicitly development/local and Django debug mode is on.
+This project uses PostgreSQL as its application database. `config.test_settings` selects an in-memory SQLite database for the automated Django test suite only.
 
-The refresh token is held in a path-scoped HttpOnly cookie; the short-lived access token remains in frontend memory. Logout blacklists the refresh token. Access tokens last five minutes; refresh tokens last seven days and rotate.
+### Accounts and Django Admin
 
-## Current Chef features
+The application retains Django's built-in User model. Customers can register at `/register`. Chef applications begin pending; a Django staff user can approve Chef profiles through Django Admin. Chef business APIs require an approved Chef and scope private records to their owner.
 
-- Orders dashboard with status filters, search, summaries, completed revenue, five-second order polling, and new-order notifications.
-- Order status updates through New, Accepted, Preparing, Ready for pickup, and Completed; cancellation is supported for New and Accepted orders.
-- Menu item listing, creation, editing, publishing, and pausing.
-- Inventory tracking for meal capacity and ingredients, including quantity and low-stock thresholds.
-- Custom request entry, quotes, status changes, search, and filters.
-- Grocery Marketplace for browsing central catalog items and other approved Chef listings.
-- My Grocery Listings for managing the signed-in Chef's own products; grocery listings remain separate from ingredient inventory.
+Create a Django staff/superuser account using the normal Django management command if one is needed:
 
-Menu, inventory, and custom-request pages use browser `localStorage` as a fallback alongside API requests. The sidebar also displays placeholder entries for features that are not implemented.
+```powershell
+& .\.venv\Scripts\python.exe manage.py createsuperuser
+```
 
-## Customer panel and future scope
+Then sign in at `http://127.0.0.1:8000/admin/`. Do not put administrator credentials in source files or this README.
 
-The Customer panel includes a home page, food marketplace and details, plus grocery browsing and product details. Cart, checkout, customer order history, profile, and customer responses to Chef quotes remain future work. Supplier and separate administrator marketplace panels are outside the current implementation scope. AI and English voice-first functionality remain future requirements.
+For a local presentation only, demo accounts can be enabled with `DEMO_LOGIN_ENABLED=true` while `DJANGO_DEBUG=true` and `ENVIRONMENT=development`; then run `manage.py ensure_demo_accounts`. The command is repeatable and does not print or reset existing demo passwords. Keep demo login disabled outside local development.
 
-## Known limitations
+## API route groups
 
-- Customer cart, checkout, ordering, and the future AI/voice workflows are not implemented yet.
-- Orders contain customer and food names as text rather than links to customer accounts or menu items.
-- Menu, inventory, and custom-request API failures are largely suppressed by the shared frontend API client, so local state can differ from server data.
-- The frontend API host and Django CORS origin are hardcoded for local development.
-- Production must provide `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, and the appropriate `DJANGO_ALLOWED_HOSTS`. Demo access is not available when debug is off or the environment is production.
-- The Next.js security workflow upgraded the project from 16.4.3 to 16.5.1 on the isolated security branch; the production build and development server were verified there.
-- The settings define `MAILERS`; Django expects `EMAIL_BACKEND` for email configuration, so the current console email setting is not wired as intended.
-- Reviews and insights, category requests, payments, grocery ordering, delivery workflows, AI features, and deployment are not implemented in this application.
+config/urls.py mounts orders.urls under /api/; /api/customer/, /api/chef/, /api/assistant/ are nested, not top-level.
 
-Migration `orders.0003_accountprofile_chefprofile_customrequest_chef_and_more` and the SimpleJWT blacklist migrations have been applied to the configured PostgreSQL database. Legacy records with no verified Chef owner remain unassigned.
+- `/api/auth/` — Customer/Chef registration, login, refresh, logout, current user, and guarded demo login.
+- `/api/v1/` — approved Chef directory and customer-facing food/grocery listings, categories, details, images, and product reviews.
+- `/api/chef/` — Chef food and grocery management, inventory, Chef orders and order status, custom-request responses, marketplace browsing, and reviews.
+- `/api/customer/` — profile and health records, dietary insights, cart, checkout, Customer orders, reviews, and custom food requests.
+- `/api/assistant/` — assistant status and chat; synthetic/private report-analysis operations are under Customer health routes.
+
+The precise route definitions are in `backend/orders/auth_urls.py`, `v1_urls.py`, `grocery_urls.py`, and `urls.py`. All private endpoints rely on backend authentication, permissions, validation, and ownership-scoped querysets.
+
+## Important database models
+
+Models are currently defined in `backend/orders/models.py`:
+
+- Accounts: Django `User`, `AccountProfile`, `CustomerProfile`, and `ChefProfile`.
+- Catalog: `MenuItem`, `GroceryProduct`, and `ProductImage`.
+- Customer health: `MedicalReport`, stored privately in PostgreSQL and separate from public product images.
+- Cart and checkout: `Cart`, `CartItem`, `CustomerOrder`, `ChefOrder`, `CheckoutOrderItem`, and `ChefOrderStatusHistory`.
+- Central catalog operations: `CentralFulfillment`.
+- Chef operations: `InventoryItem` and `CustomRequest`.
+- Reviews: `ProductReview`.
+
+The older `Order` model remains alongside checkout-era order models for compatibility with the existing Chef Orders API. Do not infer that the older records have verified ownership unless database or project evidence confirms it.
+
+## Checks and tests
+
+Run commands from the official worktree. Backend tests use the dedicated test settings so they do not target the configured development PostgreSQL database:
+
+```powershell
+Set-Location 'E:\vs code workplace\.worktrees\home-food-orders-next-security\backend'
+& .\.venv\Scripts\python.exe manage.py check --settings=config.test_settings
+& .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run --settings=config.test_settings
+& .\.venv\Scripts\python.exe manage.py test --settings=config.test_settings
+```
+
+Available frontend checks:
+
+```powershell
+Set-Location 'E:\vs code workplace\.worktrees\home-food-orders-next-security'
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
+There is no general frontend `test` script in `package.json`. The three Node built-in voice test files can be run with a Node version that supports importing the project's TypeScript test dependencies:
+
+```powershell
+node --test src/app/components/voice-commands.test.mjs src/app/components/voice-control.test.mjs src/app/components/voice-session.test.mjs
+```
+
+## Current deployment status
+
+Online deployment is **not configured in this branch**. The current settings and documented local CORS origins are for local development. Production hosting, production environment values, and deployment automation must be reviewed and configured separately before deployment.

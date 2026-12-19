@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { apiFetch } from "./api-client";
-import { API_ROOT } from "./auth-context";
+import { apiFetch } from "@/shared/api/api-client";
+import { API_ROOT } from "@/shared/auth/auth-context";
 
 type ExistingReview = { id: number; rating: number; comment: string; created_at: string } | null;
 

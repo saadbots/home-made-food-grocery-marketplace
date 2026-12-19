@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { API_ROOT } from "./auth-context";
-import { apiFetch } from "./api-client";
-import { VoiceFormControls } from "./voice-form-controls";
-import type { ChefOrderStatusEvent, OrderStatus } from "./customer-orders-api";
+import { API_ROOT } from "@/shared/auth/auth-context";
+import { apiFetch } from "@/shared/api/api-client";
+import { VoiceFormControls } from "@/features/voice/voice-form-controls";
+import type { ChefOrderStatusEvent, OrderStatus } from "@/features/orders/customer-api";
 
 type CheckoutItem = {
   id: number;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth } from "../../components/auth-context";
+import { useAuth } from "@/shared/auth/auth-context";
 
 export default function ChefPendingPage() {
   const { user, logout } = useAuth();

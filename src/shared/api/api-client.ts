@@ -1,4 +1,4 @@
-import { API_ROOT, currentAccessToken, refreshSession } from "./auth-context";
+import { API_ROOT, currentAccessToken, refreshSession } from "@/shared/auth/auth-context";
 
 const CHEF_ROOT = `${API_ROOT}/chef`;
 

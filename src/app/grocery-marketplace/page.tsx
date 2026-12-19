@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch } from "../components/api-client";
-import { DashboardShell } from "../components/dashboard-shell";
-import { GroceryCard } from "../components/grocery-card";
-import type { GroceryCategory, GroceryProduct } from "../components/marketplace-api";
+import { apiFetch } from "@/shared/api/api-client";
+import { DashboardShell } from "@/shared/layouts/dashboard-shell";
+import { GroceryCard } from "@/features/marketplace/grocery-card";
+import type { GroceryCategory, GroceryProduct } from "@/features/marketplace/api";
 
 async function getChefData<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await apiFetch(path, { signal });

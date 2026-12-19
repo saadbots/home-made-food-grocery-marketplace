@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { marketplaceGet } from "./marketplace-api";
+import { marketplaceGet } from "@/features/marketplace/api";
 
 type Review = { id: number; rating: number; comment: string; product_name: string; product_type: "food" | "grocery"; reviewer_name: string; created_at: string };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useAuth } from "./auth-context";
+import { useAuth } from "@/shared/auth/auth-context";
 
 type Message = { role: "user" | "assistant"; text: string; provider?: string };
 

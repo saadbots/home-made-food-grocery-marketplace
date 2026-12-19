@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { DashboardShell } from "../components/dashboard-shell";
-import { apiFetch } from "../components/api-client";
+import { DashboardShell } from "@/shared/layouts/dashboard-shell";
+import { apiFetch } from "@/shared/api/api-client";
 
 type Review = {
   id: number;

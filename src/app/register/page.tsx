@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
-import { useAuth } from "../components/auth-context";
-import { VoiceFormControls } from "../components/voice-form-controls";
-import { consumeVoiceConfirmation } from "../components/voice-confirmation";
+import { useAuth } from "@/shared/auth/auth-context";
+import { VoiceFormControls } from "@/features/voice/voice-form-controls";
+import { consumeVoiceConfirmation } from "@/features/voice/voice-confirmation";
 
 export default function RegisterPage() {
   const { register } = useAuth();

@@ -3,9 +3,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { API_ROOT, useAuth } from "./components/auth-context";
-import { apiFetch } from "./components/api-client";
-import { ChefCheckoutOrdersSection } from "./components/chef-checkout-orders-section";
+import { API_ROOT, useAuth } from "@/shared/auth/auth-context";
+import { apiFetch } from "@/shared/api/api-client";
+import { ChefCheckoutOrdersSection } from "@/features/orders/chef-checkout-orders-section";
 
 type ApiOrder = {
   id: number;
@@ -150,8 +150,9 @@ useEffect(() => {
             </button>
 
             <SidebarItem icon="▤" label="Inventory" />
+            <SidebarItem icon="▧" label="Grocery Marketplace" />
+            <SidebarItem icon="▧" label="My Grocery Listings" />
             <SidebarItem icon="☆" label="Reviews & insights" />
-            <SidebarItem icon="◇" label="Category requests" />
           </nav>
 
           <div className="mt-6 border-t border-white/15 pt-5">
@@ -378,39 +379,29 @@ useEffect(() => {
   );
 }
 
+type ChefSidebarLabel = "Overview" | "Orders" | "Food & menus" | "Inventory" | "Grocery Marketplace" | "My Grocery Listings" | "Reviews & insights";
+
 function SidebarItem({
   icon,
   label,
   active = false,
 }: {
   icon: string;
-  label: string;
+  label: ChefSidebarLabel;
   active?: boolean;
 }) {
-  const href = label === "Orders" ? "/" : label === "Food & menus" ? "/food-menus" : label === "Inventory" ? "/inventory" : undefined;
-  if (href) {
-    return (
-      <Link
-        href={href}
-        className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[13px] transition ${
-          active
-            ? "bg-[#405840] font-semibold text-white"
-            : "text-[#d0dbcc] hover:bg-white/10"
-        }`}
-      >
-        <span className="w-4 text-center">{icon}</span>
-        <span>{label}</span>
-      </Link>
-    );
-  }
-
+  const routes: Record<ChefSidebarLabel, string> = {
+    Overview: "/overview",
+    Orders: "/",
+    "Food & menus": "/food-menus",
+    Inventory: "/inventory",
+    "Grocery Marketplace": "/grocery-marketplace",
+    "My Grocery Listings": "/grocery-management",
+    "Reviews & insights": "/reviews-insights",
+  };
   return (
-    <button
-      onClick={() => {
-        if (!active) {
-          alert(`${label} is a separate module and is not implemented on this page yet.`);
-        }
-      }}
+    <Link
+      href={routes[label]}
       className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[13px] transition ${
         active
           ? "bg-[#405840] font-semibold text-white"
@@ -419,7 +410,7 @@ function SidebarItem({
     >
       <span className="w-4 text-center">{icon}</span>
       <span>{label}</span>
-    </button>
+    </Link>
   );
 }
 

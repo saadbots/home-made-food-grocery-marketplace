@@ -1,19 +1,27 @@
 "use client";
 
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
+
+const subscribeToHydration = () => () => {};
+const getClientHydrationSnapshot = () => true;
+const getServerHydrationSnapshot = () => false;
 
 export function usePersistedState<T>(key: string, initialValue: T): [T, Dispatch<SetStateAction<T>>, boolean] {
-  const [value, setValue] = useState(initialValue);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
+  const [value, setValue] = useState<T>(() => {
+    if (typeof window === "undefined") return initialValue;
     try {
       const stored = window.localStorage.getItem(key);
-      if (stored !== null) setValue(JSON.parse(stored) as T);
+      return stored === null ? initialValue : JSON.parse(stored) as T;
     } catch {
       // Keep the in-memory default when browser storage is unavailable or invalid.
+      return initialValue;
     }
-    setReady(true);
-  }, [key]);
+  });
+  const ready = useSyncExternalStore(
+    subscribeToHydration,
+    getClientHydrationSnapshot,
+    getServerHydrationSnapshot,
+  );
   useEffect(() => {
     if (!ready) return;
     try {

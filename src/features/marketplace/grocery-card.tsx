@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { GroceryProduct } from "./marketplace-api";
+import type { GroceryProduct } from "./api";
 
 export function GroceryCard({ product, hrefPrefix = "/customer/grocery" }: { product: GroceryProduct; hrefPrefix?: string | null }) {
   const content = <>

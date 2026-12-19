@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseVoiceCommand } from "./voice-commands.ts";
-import { resolveStructuredVoiceIntent, resolveVoiceIntent, resolveVoiceTarget } from "./voice-control.ts";
+import { parseVoiceCommand } from "../voice-commands.ts";
+import { resolveStructuredVoiceIntent, resolveVoiceIntent, resolveVoiceTarget } from "../voice-control.ts";
 
 const intent = (text, role = "customer") => resolveVoiceIntent(text, role, parseVoiceCommand(text));
 
